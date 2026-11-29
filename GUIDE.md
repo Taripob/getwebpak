@@ -132,11 +132,11 @@ SiteDrop, Webzaa, Dropweb, Pakweb, Siteny, Webkub, Launchly, Zipsite, Webpak, Ki
 
 ## 15. รหัสยืนยันทางอีเมล (ลืมรหัสผ่าน / เปลี่ยนรหัสผ่าน)
 
-ส่งรหัส 6 หลัก หมดอายุใน 3 นาที ผ่าน Gmail (Traipobwork@gmail.com) ใช้กับ "ลืมรหัสผ่าน" และ "เปลี่ยนรหัสผ่าน" ในหน้าสมาชิก (ไม่ต้องใช้รหัสเดิมแล้ว)
+ส่งรหัส 6 หลัก หมดอายุใน 3 นาที ผ่าน Gmail (Taripobwork@gmail.com) ใช้กับ "ลืมรหัสผ่าน" และ "เปลี่ยนรหัสผ่าน" ในหน้าสมาชิก (ไม่ต้องใช้รหัสเดิมแล้ว)
 
-1. เข้า Google Account ของ Traipobwork@gmail.com → Security → เปิด **2-Step Verification**
+1. เข้า Google Account ของ Taripobwork@gmail.com → Security → เปิด **2-Step Verification**
 2. ไปที่ https://myaccount.google.com/apppasswords สร้าง App password ชื่อ `getwebpak` จะได้รหัส 16 ตัว (ไม่ใช่รหัสผ่านอีเมลปกติ)
-3. Netlify → Environment variables เพิ่ม `GMAIL_USER` = `Traipobwork@gmail.com` และ `GMAIL_APP_PASSWORD` = รหัส 16 ตัว (ไม่มีช่องว่าง) แล้ว Deploy ใหม่
+3. Netlify → Environment variables เพิ่ม `GMAIL_USER` = `Taripobwork@gmail.com` และ `GMAIL_APP_PASSWORD` = รหัส 16 ตัว (ไม่มีช่องว่าง) แล้ว Deploy ใหม่
 - กันเดา: ผิดเกิน 5 ครั้งรหัสถูกยกเลิก, ขอรหัสใหม่ได้ทุก 60 วินาที, จำกัดต่อ IP
 - บัญชีที่สมัครด้วย LINE โดยไม่มีอีเมล (`@line.invalid`) ใช้ระบบนี้ไม่ได้ ให้ล็อกอินด้วย LINE
 - Gmail ส่งฟรีได้ประมาณ 500 ฉบับ/วัน ถ้าโตกว่านี้ค่อยย้ายไปบริการอย่าง Resend
@@ -144,4 +144,4 @@ SiteDrop, Webzaa, Dropweb, Pakweb, Siteny, Webkub, Launchly, Zipsite, Webpak, Ki
 ## 16. สิทธิ์ PDPA ในหน้าสมาชิก
 - "ดาวน์โหลดข้อมูลของฉัน" ได้ไฟล์ JSON (บัญชี ออเดอร์ โพสขาย บิลค่าธรรมเนียม)
 - "ลบบัญชี" ต้องรับรหัสทางอีเมล + พิมพ์ "ลบบัญชี"; ลบไม่ได้ถ้ามีบิลค่าธรรมเนียมค้าง; ประวัติออเดอร์ยังเก็บไว้ตามกฎหมายบัญชี/ภาษี
-- ถ้าใช้ App password ของ Gmail ไม่ได้: ตั้ง `SMTP_HOST` `SMTP_PORT` (587) `SMTP_USER` `SMTP_PASS` และ `MAIL_FROM` (อีเมลผู้ส่งที่ผู้ให้บริการยืนยันแล้ว เช่น Traipobwork@gmail.com) แทน ระบบจะใช้ SMTP นี้ก่อน เช่น Brevo (ฟรี 300 ฉบับ/วัน ยืนยันอีเมลผู้ส่งได้โดยไม่ต้องมีโดเมน)
+- ถ้าใช้ App password ของ Gmail ไม่ได้: ตั้ง `SMTP_HOST` `SMTP_PORT` (587) `SMTP_USER` `SMTP_PASS` และ `MAIL_FROM` (อีเมลผู้ส่งที่ผู้ให้บริการยืนยันแล้ว เช่น Taripobwork@gmail.com) แทน ระบบจะใช้ SMTP นี้ก่อน เช่น Brevo (ฟรี 300 ฉบับ/วัน ยืนยันอีเมลผู้ส่งได้โดยไม่ต้องมีโดเมน)
