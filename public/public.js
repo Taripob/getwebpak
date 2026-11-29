@@ -24,6 +24,7 @@
   }
 
   /* ข้อความต้อนรับลายเส้น: วาดเส้นขอบทีละตัวอักษร แล้วเติมสี */
+  let hiT = 0;
   function renderHi() {
     const svg = $('#heroHi');
     if (!svg) return;
@@ -35,8 +36,10 @@
       : Array.from(str);
     text.innerHTML = seg.map((g, i) => (g.trim() === ''
       ? '<tspan>\u00a0</tspan>'
-      : `<tspan style="animation-delay:${(i * 0.13).toFixed(2)}s,${(i * 0.13 + 1).toFixed(2)}s">${esc(g)}</tspan>`)).join('');
+      : `<tspan style="animation-delay:${(i * 0.22).toFixed(2)}s,${(i * 0.22 + 1.5).toFixed(2)}s,${(i * 0.22 + 2.6).toFixed(2)}s">${esc(g)}</tspan>`)).join('');
     svg.classList.toggle('still', !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
+    clearTimeout(hiT);
+    if (!svg.classList.contains('still')) hiT = setTimeout(renderHi, (seg.length * 0.22 + 2.6 + 4.5) * 1000);
     svg.setAttribute('viewBox', '0 0 600 110');
     try {
       const bb = text.getBBox();

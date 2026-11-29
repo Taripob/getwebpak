@@ -449,12 +449,13 @@ html[lang="lo"] body{line-height:1.8}
 .bc::before{content:"";position:absolute;inset:-40% -20% auto auto;width:320px;height:320px;border-radius:50%;background:radial-gradient(closest-side,var(--brand-soft),transparent);pointer-events:none}
 .bc-logo{display:flex;justify-content:center;align-items:center;gap:8px;transform:scale(1.9);transform-origin:center;margin:46px 0 54px;position:relative}
 .bc-hi{width:100%;height:auto;display:block;position:relative;margin:0 auto}
-.bc-hi text{font-family:'Mali','Bai Jamjuree','IBM Plex Sans Thai',cursive,sans-serif;font-weight:600;font-size:56px;fill:transparent;stroke:var(--brand);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
-.bc-hi tspan{stroke-dasharray:420;stroke-dashoffset:420;fill-opacity:0;animation:inkDraw 1.1s ease-out forwards,inkFill .5s ease-out forwards}
+.bc-hi text{font-family:'Sriracha','Mali','Bai Jamjuree','IBM Plex Sans Thai',cursive,sans-serif;font-weight:600;font-size:56px;fill:transparent;stroke:var(--brand);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.bc-hi tspan{stroke-dasharray:420;stroke-dashoffset:420;fill-opacity:0;animation:inkDraw 1.5s cubic-bezier(.45,.05,.4,1) both,inkFill .6s ease-out both,inkWave 2.4s ease-in-out infinite;transform-box:fill-box}
 .bc-hi.still tspan{animation:none;stroke-dashoffset:0;fill-opacity:1}
 .bc-hi tspan{fill:var(--brand)}
 @keyframes inkDraw{to{stroke-dashoffset:0}}
 @keyframes inkFill{to{fill-opacity:1}}
+@keyframes inkWave{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .bc-s{color:var(--muted);font-size:15px;margin-top:6px;position:relative}
 @media (max-width:520px){.bc{padding:26px 14px 24px}.bc-logo{transform:scale(1.45);margin:34px 0 40px}}
 @media (prefers-reduced-motion:reduce){.bc-hi tspan{animation:none;stroke-dashoffset:0;fill-opacity:1}}
