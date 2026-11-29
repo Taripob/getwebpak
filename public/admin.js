@@ -345,6 +345,18 @@
       <div class="two">${row('feeL2', 'ค่าธรรมเนียม VIP (%)', 'type="number" min="0" max="30" step="0.5"')}${row('lockDays', 'ล็อกบัญชีผู้ขายเมื่อบิลค้างเกิน (วัน, 7–60)', 'type="number" min="7" max="60"')}</div>
       <div class="two">${row('freePosts', 'ผู้ไม่สมัคร: โพสขายได้ต่อเดือน', 'type="number" min="0"')}${row('freeBuys', 'ผู้ไม่สมัคร: ซื้อ/ดาวน์โหลดได้ต่อเดือน', 'type="number" min="0"')}</div>
       <p class="hint">ผู้ซื้อจ่ายเงินตรงถึงผู้ขาย ระบบคิดค่าธรรมเนียมจากยอดที่ผู้ขายกดยืนยันว่าได้รับเงิน และออกบิลวันที่ 1 ของเดือนถัดไป</p>
+      <div class="sep"></div><h2>ป๊อปอัพหน้าแรก (โปรโมชั่น/ทักทาย)</h2>
+      <div class="two"><label class="field">สถานะ<select name="popupOn"><option value="on" ${s.popupOn !== 'off' ? 'selected' : ''}>เปิดใช้งาน</option><option value="off" ${s.popupOn === 'off' ? 'selected' : ''}>ปิด</option></select></label>
+      <label class="field">แสดงบ่อยแค่ไหน<select name="popupFreq">${[['session', 'ครั้งเดียวต่อการเปิดเบราว์เซอร์'], ['day', 'วันละครั้ง'], ['always', 'ทุกครั้งที่เข้าหน้าแรก']].map(([v, n]) => `<option value="${v}" ${(s.popupFreq || 'session') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <div class="two">${row('popupTag', 'ป้ายเล็กด้านบน (เช่น โปรโมชั่น ลด 20% ถึงสิ้นเดือน) เว้นว่างได้')}${row('popupTitle', 'หัวข้อใหญ่ (เขียนลายมือ)')}</div>
+      ${row('popupText', 'ข้อความรายละเอียด')}
+      <div class="two">${row('popupBtn', 'ข้อความบนปุ่ม')}${row('popupLink', 'ลิงก์ของปุ่ม (#works, #plans, /sell หรือ https://...)')}</div>
+      <div class="field">รูปโปรโมชั่น (ไม่ใส่ก็ได้ ถ้าใส่จะแสดงแทนโลโก้ที่ส่วนบนของป๊อปอัพ)
+        <input type="hidden" name="popupImg" id="popImgV" value="${esc(s.popupImg || '')}">
+        <div class="row" style="margin-top:8px;align-items:center"><div id="popImgP">${s.popupImg ? `<img src="${esc(s.popupImg)}" alt="" style="width:120px;height:68px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">` : '<span class="muted sm">ยังไม่มีรูป</span>'}</div>
+        <label class="btn btn-soft btn-sm" style="cursor:pointer">เลือกรูป<input type="file" id="popImgF" accept="image/*" hidden></label><button class="btn btn-ghost btn-sm" type="button" id="popImgX">ลบรูป</button>
+        <a class="btn btn-ghost btn-sm" href="/?popup=preview" target="_blank" rel="noopener">ดูตัวอย่างป๊อปอัพ</a></div></div>
+      <p class="hint">กดบันทึกการตั้งค่าก่อน แล้วกด "ดูตัวอย่างป๊อปอัพ" ถ้าแก้ข้อความ ผู้เข้าชมที่เคยปิดไปแล้วจะเห็นป๊อปอัพใหม่อีกครั้ง ถ้าไม่แก้หัวข้อ/ข้อความ ระบบจะแปลข้อความเริ่มต้นตามภาษาของผู้เข้าชม</p>
       <div class="sep"></div><h2>ภาษา</h2>
       <label class="field">ภาษาตั้งต้นของเว็บ<select name="defaultLang">${[['th','ไทย'],['en','English'],['zh','简体中文'],['zh-TW','繁體中文 (台灣)'],['zh-HK','繁體中文 (香港)'],['ko','한국어'],['ja','日本語'],['lo','ລາວ'],['vi','Tiếng Việt'],['my','မြန်မာ'],['ms','Bahasa Melayu (Malaysia)'],['en-SG','English (Singapore)'],['de','Deutsch'],['pl','Polski']].map(([v, n]) => `<option value="${v}" ${(s.defaultLang || 'th') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <p class="hint">ลูกค้าเลือกภาษาเองได้ที่มุมซ้ายบน ถ้าเบราว์เซอร์ของลูกค้าใช้ภาษาที่เรารองรับ เว็บจะเปิดเป็นภาษานั้นก่อน ภาษาตั้งต้นนี้ใช้กับคนที่เบราว์เซอร์ใช้ภาษาอื่น ข้อความที่คุณพิมพ์เอง (ชื่อสินค้า คำอธิบาย แพ็กเกจ) จะแสดงตามที่พิมพ์ ไม่ถูกแปลอัตโนมัติ</p>
@@ -353,6 +365,18 @@
       <p class="hint">ทำงานได้บนคอมพิวเตอร์เป็นหลัก ส่วนมือถือและการถ่ายรูปหน้าจอด้วยกล้องเว็บไม่สามารถป้องกันได้ จึงมีลายน้ำอีเมลสมาชิกช่วยตามรอย</p>
       <p class="err" id="sErr" role="alert"></p>
       <div><button class="btn btn-primary" type="submit">บันทึกการตั้งค่า</button></div></form>`;
+    const pf = $('#popImgF', pane);
+    pf.addEventListener('change', async () => {
+      const file = pf.files[0]; if (!file) return;
+      try {
+        const blob = await resizeImage(file, 1000, 0.82);
+        const r = await A('/admin/upload', { method: 'POST', body: blob, contentType: 'image/jpeg' });
+        $('#popImgV', pane).value = r.url;
+        $('#popImgP', pane).innerHTML = `<img src="${esc(r.url)}" alt="" style="width:120px;height:68px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">`;
+      } catch (ex) { toast(ex.message, true); }
+      pf.value = '';
+    });
+    $('#popImgX', pane).addEventListener('click', () => { $('#popImgV', pane).value = ''; $('#popImgP', pane).innerHTML = '<span class="muted sm">ยังไม่มีรูป</span>'; });
   }
 
   /* ---------- บัญชี ---------- */

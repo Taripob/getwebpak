@@ -32,6 +32,14 @@ const DEFAULT_SETTINGS = {
   freePosts: "2",
   freeBuys: "2",
   lockDays: "15",
+  popupOn: "on",
+  popupFreq: "session",
+  popupTag: "",
+  popupTitle: "สวัสดี ยินดีต้อนรับ",
+  popupText: "getwebpak คือร้านเว็บสำเร็จรูป และตลาดสำหรับคนขายเว็บ",
+  popupImg: "",
+  popupBtn: "เข้าชมเว็บ",
+  popupLink: "#works",
 };
 const LANGS = ["th", "en", "zh", "zh-TW", "zh-HK", "ko", "ja", "lo", "vi", "my", "ms", "en-SG", "de", "pl"];
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
@@ -1083,6 +1091,13 @@ export default async (req, context) => {
         clamp("feeFree", 0, 30, 10, 0.5); clamp("feeL1", 0, 30, 8, 0.5); clamp("feeL2", 0, 30, 5, 0.5);
         clamp("freePosts", 0, 999, 2, 1); clamp("freeBuys", 0, 999, 2, 1); clamp("lockDays", 7, 60, 15, 1);
         out.promptpayId = String(out.promptpayId).replace(/[^\d]/g, "");
+        out.popupOn = b.popupOn === "off" ? "off" : "on";
+        out.popupFreq = ["session", "day", "always"].includes(b.popupFreq) ? b.popupFreq : "session";
+        out.popupImg = IMG_URL.test(String(b.popupImg || "")) ? String(b.popupImg) : "";
+        out.popupTag = clean(b.popupTag, 40);
+        const lk = clean(b.popupLink, 500);
+        if (lk && !/^(#[\w-]*|\/[^\s]*|https?:\/\/\S+)$/.test(lk)) throw new HttpError(400, "ลิงก์ปุ่มป๊อปอัพต้องขึ้นต้นด้วย #, / หรือ https://");
+        out.popupLink = lk || "#works";
         await D().setJSON("settings", out);
         return json({ ok: true, settings: out });
       }
