@@ -1,0 +1,398 @@
+(() => {
+  'use strict';
+  const { $, $$, esc, money, fmtDate, fmtDT, fmtSize, api, toast, resizeImage } = U;
+  const root = $('#root');
+  const A = (path, o = {}) => api(path, Object.assign({ auth: 'admin' }, o));
+  const st = { tab: 'dash', data: null, orders: [], users: [], filter: 'pending', q: '', dash: null };
+  const TABS = [['dash', 'ภาพรวม'], ['orders', 'ออเดอร์'], ['users', 'สมาชิก'], ['products', 'เว็บที่ขาย'], ['plans', 'แพ็กเกจสมาชิก'], ['settings', 'ตั้งค่า'], ['account', 'บัญชี']];
+  const OST = { pending: ['tag-warn', 'รอตรวจสอบ'], approved: ['tag-ok', 'อนุมัติแล้ว'], rejected: ['tag-bad', 'ไม่อนุมัติ'], cancelled: ['tag-mute', 'ยกเลิก'] };
+
+  const modal = (html, cls) => {
+    const b = $('#modBox');
+    b.className = 'sheet ' + (cls || 'xl');
+    b.innerHTML = '<button class="x" data-close type="button" aria-label="ปิด">✕</button>' + html;
+    U.openM($('#mod'));
+    b.scrollTop = 0;
+    return b;
+  };
+  const closeMod = () => U.closeM($('#mod'));
+  const busy = async (btn, fn) => {
+    const t = btn.textContent; btn.disabled = true;
+    try { await fn(); } catch (e) { toast(e.message, true); }
+    btn.disabled = false; btn.textContent = t;
+  };
+
+  /* ---------- เข้าสู่ระบบ ---------- */
+  function loginView() {
+    $('#logout').hidden = true;
+    root.innerHTML = `<form class="box login" id="loginF">
+      <h1 style="font-size:28px">เข้าสู่ระบบหลังร้าน</h1>
+      <label class="field">อีเมลแอดมิน<input type="email" name="email" autocomplete="username" required></label>
+      <label class="field">รหัสผ่าน<input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="err" role="alert"></p>
+      <button class="btn btn-primary btn-block" type="submit">เข้าสู่ระบบ</button></form>`;
+    $('#loginF').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target, err = $('.err', f), btn = $('button', f);
+      err.textContent = ''; btn.disabled = true;
+      try {
+        const r = await api('/login', { method: 'POST', json: Object.fromEntries(new FormData(f).entries()) });
+        U.setToken('admin', r.token);
+        start();
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+    });
+  }
+
+  /* ---------- โครงหน้า ---------- */
+  function shell() {
+    $('#logout').hidden = false;
+    const pend = st.dash ? st.dash.pending : 0;
+    root.innerHTML = `<div class="tabs" role="tablist">${TABS.map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" class="${k === st.tab ? 'on' : ''}">${n}${k === 'orders' && pend ? `<span class="n">${pend}</span>` : ''}</button>`).join('')}</div><div class="tabpane" id="pane"></div>`;
+    render();
+  }
+  async function render() {
+    const pane = $('#pane');
+    pane.innerHTML = '<p class="muted">กำลังโหลด…</p>';
+    try {
+      await ({ dash: tDash, orders: tOrders, users: tUsers, products: tProducts, plans: tPlans, settings: tSettings, account: tAccount })[st.tab](pane);
+    } catch (e) {
+      if (e.status === 401) { loginView(); toast('หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่', true); return; }
+      pane.innerHTML = `<p class="err">${esc(e.message)}</p>`;
+    }
+  }
+  async function refreshDash() { try { st.dash = await A('/admin/dashboard'); const n = $('[data-tab=orders]'); if (n) n.innerHTML = 'ออเดอร์' + (st.dash.pending ? `<span class="n">${st.dash.pending}</span>` : ''); } catch (e) { /* ไม่สำคัญ */ } }
+
+  /* ---------- ภาพรวม ---------- */
+  async function tDash(pane) {
+    await refreshDash();
+    const d = st.dash;
+    pane.innerHTML = `<div class="stats">
+      <div class="stat${d.pending ? ' hot' : ''}"><small>รอตรวจสลิป</small><b>${d.pending}</b></div>
+      <div class="stat"><small>รายได้เดือนนี้</small><b>฿${money(d.revenueMonth)}</b></div>
+      <div class="stat"><small>รายได้รวม</small><b>฿${money(d.revenueTotal)}</b></div>
+      <div class="stat"><small>สมาชิกทั้งหมด</small><b>${money(d.users)}</b></div>
+      <div class="stat"><small>ออเดอร์ที่อนุมัติ</small><b>${money(d.ordersApproved)}</b></div></div>
+      <section class="panel"><h2>ออเดอร์ที่รอตรวจสอบ</h2>${d.pendingOrders.length ? `<div class="list">${d.pendingOrders.map(orderRow).join('')}</div>` : '<div class="empty">ไม่มีออเดอร์ค้าง</div>'}</section>`;
+    st.orders = d.pendingOrders;
+  }
+
+  /* ---------- ออเดอร์ ---------- */
+  function orderRow(o) {
+    const [cls, txt] = OST[o.status] || ['', o.status];
+    return `<div class="li"><div class="grow"><div class="t">${esc(o.title)} — ฿${money(o.amount)}</div>
+      <div class="s wb">${esc(o.name)} • ${esc(o.email)} • ${esc(fmtDT(o.createdAt))} • อ้างอิง ${esc(o.code)}${o.note ? ' • ' + esc(o.note) : ''}</div></div>
+      <span class="tag ${cls}">${txt}</span><span class="tag ${o.hasSlip ? 'tag-ok' : 'tag-mute'}">${o.hasSlip ? 'มีสลิป' : 'ยังไม่มีสลิป'}</span>
+      <div class="acts"><button class="btn btn-soft btn-sm" type="button" data-order="${esc(o.uid)}|${esc(o.id)}">${o.status === 'pending' ? 'ตรวจสอบ' : 'ดูรายละเอียด'}</button></div></div>`;
+  }
+  async function tOrders(pane) {
+    const r = await A('/admin/orders?status=' + st.filter);
+    st.orders = r.orders;
+    pane.innerHTML = `<div class="toolbar"><div class="chips" style="margin:0">${[['pending', 'รอตรวจสอบ'], ['approved', 'อนุมัติแล้ว'], ['rejected', 'ไม่อนุมัติ'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']].map(([k, n]) => `<button type="button" class="chip${k === st.filter ? ' on' : ''}" data-filter="${k}">${n}</button>`).join('')}</div>
+      <button class="btn btn-ghost btn-sm" type="button" data-act="reload">รีเฟรช</button></div>
+      ${r.orders.length ? `<div class="list">${r.orders.map(orderRow).join('')}</div>` : '<div class="empty">ไม่มีรายการ</div>'}`;
+  }
+  async function openOrder(uid, oid) {
+    const o = st.orders.find((x) => x.id === oid && x.uid === uid);
+    if (!o) return;
+    const [cls, txt] = OST[o.status] || ['', o.status];
+    const b = modal(`<h3 class="mh">ตรวจสอบออเดอร์ ${esc(o.code)}</h3>
+      <dl class="kv"><dt>รายการ</dt><dd>${esc(o.title)}</dd><dt>ยอดที่ต้องได้รับ</dt><dd><b>฿${money(o.amount)}</b></dd><dt>สมาชิก</dt><dd>${esc(o.name)} (${esc(o.email)})</dd><dt>สั่งเมื่อ</dt><dd>${esc(fmtDT(o.createdAt))}</dd><dt>สถานะ</dt><dd><span class="tag ${cls}">${txt}</span></dd></dl>
+      <div id="slipBox" class="muted">${o.hasSlip ? 'กำลังโหลดสลิป…' : 'สมาชิกยังไม่ได้แนบสลิป'}</div>
+      ${o.status === 'pending' ? `<label class="field" style="margin-top:14px">หมายเหตุ (ถ้ามี จะแสดงให้สมาชิกเห็น)<input id="ordNote" maxlength="200"></label>
+      <div class="row" style="margin-top:14px"><button class="btn btn-primary grow" type="button" id="okBtn">อนุมัติและเปิดสิทธิ์</button><button class="btn btn-danger grow" type="button" id="noBtn">ไม่อนุมัติ</button></div>` : ''}`, 'xl');
+    if (o.hasSlip) {
+      try {
+        const res = await A('/admin/slip?uid=' + encodeURIComponent(uid) + '&oid=' + encodeURIComponent(oid), { raw: true });
+        const url = URL.createObjectURL(await res.blob());
+        $('#slipBox', b).innerHTML = `<img class="slip-img" src="${url}" alt="สลิปโอนเงิน">`;
+      } catch (e) { $('#slipBox', b).textContent = e.message; }
+    }
+    const decide = (action) => async function () {
+      if (action === 'reject' && !confirm('ยืนยันไม่อนุมัติออเดอร์นี้?')) return;
+      if (action === 'approve' && !confirm('ตรวจยอดโอน ฿' + money(o.amount) + ' แล้วใช่ไหม? ระบบจะเปิดสิทธิ์ให้สมาชิกทันที')) return;
+      await busy(this, async () => {
+        await A('/admin/order/decide', { method: 'POST', json: { uid, oid, action, note: ($('#ordNote') || {}).value || '' } });
+        toast(action === 'approve' ? 'อนุมัติแล้ว เปิดสิทธิ์ให้สมาชิกเรียบร้อย' : 'บันทึกว่าไม่อนุมัติแล้ว');
+        closeMod(); await refreshDash(); render();
+      });
+    };
+    const ok = $('#okBtn', b), no = $('#noBtn', b);
+    if (ok) { ok.addEventListener('click', decide('approve')); no.addEventListener('click', decide('reject')); }
+  }
+
+  /* ---------- สมาชิก ---------- */
+  async function tUsers(pane) {
+    const r = await A('/admin/users');
+    st.users = r.users;
+    pane.innerHTML = `<div class="toolbar"><input class="inp grow" id="uq" type="search" placeholder="ค้นหาชื่อหรืออีเมล" value="${esc(st.q)}" style="max-width:340px"><span class="muted sm">สมาชิก ${st.users.length} คน</span></div><div class="list" id="uList"></div>`;
+    drawUsers();
+    $('#uq').addEventListener('input', (e) => { st.q = e.target.value; drawUsers(); });
+  }
+  function userRow(u) {
+    const lv = u.level === 2 ? '<span class="tag tag-pop">VIP</span>' : u.level === 1 ? '<span class="tag tag-ok">สมาชิก</span>' : '<span class="tag tag-mute">ทั่วไป</span>';
+    return `<div class="li"><div class="grow"><div class="t">${esc(u.name)} ${lv}${u.banned ? ' <span class="tag tag-bad">ถูกระงับ</span>' : ''}</div>
+      <div class="s wb">${esc(u.email)}${u.level ? ' • ' + (u.expiresAt ? 'ถึง ' + fmtDate(u.expiresAt) : 'ตลอดชีพ') : ''} • ซื้อแยก ${u.owned.length} รายการ</div></div>
+      <div class="acts"><button class="btn btn-soft btn-sm" type="button" data-user="${esc(u.id)}">จัดการ</button></div></div>`;
+  }
+  function drawUsers() {
+    const q = st.q.trim().toLowerCase();
+    const rows = st.users.filter((u) => !q || (u.name + ' ' + u.email).toLowerCase().includes(q));
+    $('#uList').innerHTML = rows.length ? rows.map(userRow).join('') : '<div class="empty">ไม่พบสมาชิก</div>';
+  }
+  async function openUser(id) {
+    const u = st.users.find((x) => x.id === id);
+    if (!u) return;
+    if (!st.data) st.data = await A('/admin/data');
+    const { plans, products } = st.data;
+    const ownedNames = u.owned.map((pid) => { const p = products.find((x) => x.id === pid); return p ? { id: pid, t: p.title } : { id: pid, t: '(รายการที่ลบแล้ว)' }; });
+    const b = modal(`<h3 class="mh">${esc(u.name)}</h3>
+      <dl class="kv"><dt>อีเมล</dt><dd class="sel">${esc(u.email)}</dd><dt>โทร</dt><dd>${esc(u.phone || '-')}</dd><dt>LINE</dt><dd>${esc(u.line || '-')}</dd><dt>สมัครเมื่อ</dt><dd>${esc(fmtDate(u.createdAt))}</dd>
+      <dt>สถานะ</dt><dd>${u.level === 2 ? 'VIP' : u.level === 1 ? 'สมาชิก' : 'ทั่วไป'}${u.level ? ' • ' + (u.expiresAt ? 'ถึง ' + fmtDate(u.expiresAt) : 'ตลอดชีพ') : ''}</dd></dl>
+      <div class="sep"></div><h4>เปิดสิทธิ์สมาชิกให้</h4>
+      <div class="row" style="margin:8px 0 14px"><select class="inp grow" id="gPlan">${plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (฿${money(p.price)})</option>`).join('')}</select>
+      <button class="btn btn-primary" type="button" id="gBtn">เปิดสิทธิ์</button><button class="btn btn-danger" type="button" id="rvBtn">ยกเลิกสิทธิ์สมาชิก</button></div>
+      <h4>ระบบที่ซื้อแยก</h4>
+      <div style="margin:8px 0">${ownedNames.length ? ownedNames.map((x) => `<span class="tag" style="margin:0 6px 6px 0">${esc(x.t)} <button type="button" class="linkbtn" data-take="${esc(x.id)}" aria-label="ถอนสิทธิ์">✕</button></span>`).join('') : '<span class="muted sm">ยังไม่มี</span>'}</div>
+      <div class="row" style="margin-bottom:14px"><select class="inp grow" id="gProd">${products.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select><button class="btn btn-soft" type="button" id="gpBtn">มอบให้</button></div>
+      <div class="sep"></div>
+      <div class="row" style="margin-top:12px"><button class="btn btn-ghost" type="button" id="rsBtn">รีเซ็ตรหัสผ่าน</button>
+      <button class="btn ${u.banned ? 'btn-soft' : 'btn-danger'}" type="button" id="bnBtn">${u.banned ? 'ปลดระงับบัญชี' : 'ระงับบัญชี'}</button></div><div id="uMsg" style="margin-top:12px"></div>`);
+    const send = (body, after) => async function () {
+      await busy(this, async () => {
+        const r = await A('/admin/user', { method: 'POST', json: Object.assign({ id: u.id }, body()) });
+        const i = st.users.findIndex((x) => x.id === u.id);
+        if (i >= 0) st.users[i] = r.user;
+        if (r.tempPassword) { $('#uMsg', b).innerHTML = `<div class="panel" style="background:var(--warn-soft)">รหัสผ่านชั่วคราว: <b class="sel">${esc(r.tempPassword)}</b><br><span class="sm">ส่งให้สมาชิกทาง LINE แล้วให้เปลี่ยนรหัสในหน้าสมาชิก (แสดงครั้งเดียว)</span></div>`; toast('รีเซ็ตรหัสผ่านแล้ว'); return; }
+        toast('บันทึกแล้ว');
+        if (after) after();
+        openUser(u.id);
+      });
+    };
+    $('#gBtn', b).addEventListener('click', send(() => ({ action: 'grant', planId: $('#gPlan', b).value })));
+    $('#rvBtn', b).addEventListener('click', function () { if (confirm('ยกเลิกสิทธิ์สมาชิกของคนนี้?')) send(() => ({ action: 'revoke' })).call(this); });
+    $('#gpBtn', b).addEventListener('click', send(() => ({ action: 'giveProduct', productId: $('#gProd', b).value })));
+    $('#rsBtn', b).addEventListener('click', function () { if (confirm('สร้างรหัสผ่านชั่วคราวใหม่ให้สมาชิกคนนี้? รหัสเดิมจะใช้ไม่ได้')) send(() => ({ action: 'reset' })).call(this); });
+    $('#bnBtn', b).addEventListener('click', send(() => ({ action: u.banned ? 'unban' : 'ban' })));
+    $$('[data-take]', b).forEach((t) => t.addEventListener('click', send(() => ({ action: 'takeProduct', productId: t.dataset.take }))));
+  }
+
+  /* ---------- เว็บที่ขาย ---------- */
+  async function tProducts(pane) {
+    st.data = await A('/admin/data');
+    const list = st.data.products;
+    pane.innerHTML = `<div class="toolbar"><span class="muted">${list.length} รายการ</span><button class="btn btn-primary" type="button" data-act="newProd">+ เพิ่มเว็บ/ระบบ</button></div>
+      ${list.length ? `<div class="list">${list.map((p, i) => `<div class="li">
+        ${p.images[0] ? `<img class="thumb-sm" src="${esc(p.images[0])}" alt="">` : '<span class="thumb-sm"></span>'}
+        <div class="grow"><div class="t">${esc(p.title)} <span class="tag ${p.status === 'published' ? 'tag-ok' : 'tag-mute'}">${p.status === 'published' ? 'เผยแพร่' : 'ฉบับร่าง'}</span></div>
+        <div class="s">${esc(p.category || '-')} • ${p.images.length} ภาพ • ${p.pkgType === 'none' ? 'ยังไม่มีแพ็กเกจ' : p.pkgType === 'file' ? 'ไฟล์ ' + esc(p.pkgName) : 'ลิงก์ดาวน์โหลด'} • ${['ซื้อแยกเท่านั้น', 'สมาชิกโหลดฟรี', 'VIP โหลดฟรี'][p.minLevel]}${p.priceNum ? ' • ฿' + money(p.priceNum) : ''}</div></div>
+        <div class="acts"><button class="btn btn-ghost btn-sm" type="button" data-mv="${esc(p.id)}|-1" ${i === 0 ? 'disabled' : ''} aria-label="เลื่อนขึ้น">↑</button><button class="btn btn-ghost btn-sm" type="button" data-mv="${esc(p.id)}|1" ${i === list.length - 1 ? 'disabled' : ''} aria-label="เลื่อนลง">↓</button>
+        <button class="btn btn-soft btn-sm" type="button" data-edit="${esc(p.id)}">แก้ไข</button></div></div>`).join('')}</div>` : '<div class="empty">ยังไม่มีรายการ กด “เพิ่มเว็บ/ระบบ” เพื่อเริ่มต้น</div>'}`;
+  }
+
+  function prodForm(p) {
+    const isNew = !p;
+    p = p || { title: '', category: '', price: '', priceNum: 0, description: '', features: '', images: [], demo_url: '', status: 'published', minLevel: 1, version: '1.0', pkgType: 'none', pkgLink: '', pkgName: '', pkgSize: 0 };
+    let imgs = p.images.slice();
+    const b = modal(`<h3 class="mh">${isNew ? 'เพิ่มเว็บ/ระบบใหม่' : 'แก้ไข: ' + esc(p.title)}</h3>
+      <form id="pF" class="stack">
+        <label class="field">ชื่อเว็บ/ระบบ<input name="title" maxlength="150" required value="${esc(p.title)}"></label>
+        <div class="two"><label class="field">หมวดหมู่<input name="category" maxlength="60" placeholder="เช่น ร้านค้า, จองห้อง" value="${esc(p.category)}"></label>
+        <label class="field">เวอร์ชัน<input name="version" maxlength="20" value="${esc(p.version)}"></label></div>
+        <label class="field">คำอธิบาย<textarea name="description" maxlength="3000">${esc(p.description)}</textarea></label>
+        <label class="field">จุดเด่น (1 บรรทัด = 1 ข้อ)<textarea name="features" maxlength="3000">${esc(p.features)}</textarea></label>
+        <div><div class="muted sm" style="font-weight:500;margin-bottom:6px">ภาพตัวอย่างการทำงาน (แนะนำ 4–6 ภาพ เรียงจากบนลงล่าง)</div>
+        <div class="thumbs" id="thumbs"></div>
+        <label class="drop"><input type="file" id="imgIn" accept="image/*" multiple><span>+ เลือกรูป (เลือกได้หลายรูป)</span></label></div>
+        <div class="sep"></div>
+        <div class="two"><label class="field">ข้อความราคาที่แสดง<input name="price" maxlength="100" placeholder="เช่น เริ่มต้น 4,900 บาท" value="${esc(p.price)}"></label>
+        <label class="field">ราคาขายแยก (บาท, 0 = ไม่ขายแยก)<input name="priceNum" type="number" min="0" step="1" inputmode="numeric" value="${esc(p.priceNum)}"></label></div>
+        <label class="field">ใครดาวน์โหลดได้ฟรี<select name="minLevel"><option value="0">ไม่มี (ต้องซื้อแยกเท่านั้น)</option><option value="1">สมาชิกทุกแพ็กเกจ</option><option value="2">เฉพาะ VIP</option></select></label>
+        <label class="field">ลิงก์เว็บตัวอย่างจริง (ถ้ามี)<input name="demo_url" type="url" maxlength="500" placeholder="https://" value="${esc(p.demo_url)}"></label>
+        <div class="sep"></div>
+        <label class="field">แพ็กเกจให้ดาวน์โหลด<select name="pkgType" id="pkgType"><option value="none">ยังไม่มี</option><option value="file">อัปโหลดไฟล์ (.zip ไม่เกิน 4 MB)</option><option value="link">ใช้ลิงก์ (Google Drive, Dropbox ฯลฯ)</option></select></label>
+        <div id="pkgFile" hidden class="stack">${p.pkgType === 'file' && p.pkgName ? `<p class="sm">ไฟล์ปัจจุบัน: <b>${esc(p.pkgName)}</b> (${fmtSize(p.pkgSize)}) เลือกไฟล์ใหม่เพื่อแทนที่</p>` : ''}
+          <label class="drop"><input type="file" id="pkgIn"><span id="pkgTxt">เลือกไฟล์แพ็กเกจ</span></label></div>
+        <label class="field" id="pkgLinkF" hidden>ลิงก์ดาวน์โหลด<input name="pkgLink" maxlength="600" placeholder="https://" value="${esc(p.pkgLink)}"></label>
+        <p class="hint">ลิงก์/ไฟล์จะเปิดให้เฉพาะคนที่มีสิทธิ์เท่านั้น ไม่แสดงบนหน้าสาธารณะ</p>
+        <label class="field">สถานะ<select name="status"><option value="published">เผยแพร่บนหน้าเว็บ</option><option value="draft">ฉบับร่าง (ซ่อนไว้)</option></select></label>
+        <p class="err" id="pErr" role="alert"></p>
+        <div class="row"><button class="btn btn-primary grow" type="submit">บันทึก</button>${isNew ? '' : '<button class="btn btn-danger" type="button" id="delBtn">ลบรายการนี้</button>'}</div>
+      </form>`);
+    const f = $('#pF', b);
+    f.minLevel.value = String(p.minLevel); f.pkgType.value = p.pkgType; f.status.value = p.status;
+    const syncPkg = () => { $('#pkgFile', b).hidden = f.pkgType.value !== 'file'; $('#pkgLinkF', b).hidden = f.pkgType.value !== 'link'; };
+    f.pkgType.addEventListener('change', syncPkg); syncPkg();
+    $('#pkgIn', b).addEventListener('change', (e) => { const x = e.target.files[0]; $('#pkgTxt', b).textContent = x ? x.name + ' (' + fmtSize(x.size) + ')' : 'เลือกไฟล์แพ็กเกจ'; });
+
+    const drawThumbs = () => {
+      $('#thumbs', b).innerHTML = imgs.map((u, i) => `<div class="thumb"><span class="no">${i + 1}</span><img src="${esc(u)}" alt=""><div class="tb"><button type="button" data-i="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="ย้ายซ้าย">←</button><button type="button" data-i="${i}" data-d="1" ${i === imgs.length - 1 ? 'disabled' : ''} aria-label="ย้ายขวา">→</button><button type="button" data-i="${i}" data-d="x" aria-label="ลบรูป">✕</button></div></div>`).join('');
+    };
+    drawThumbs();
+    $('#thumbs', b).addEventListener('click', (e) => {
+      const t = e.target.closest('button[data-i]'); if (!t) return;
+      const i = +t.dataset.i;
+      if (t.dataset.d === 'x') imgs.splice(i, 1);
+      else { const j = i + +t.dataset.d; [imgs[i], imgs[j]] = [imgs[j], imgs[i]]; }
+      drawThumbs();
+    });
+    $('#imgIn', b).addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files).slice(0, 12 - imgs.length);
+      const err = $('#pErr', b); err.textContent = '';
+      for (const file of files) {
+        try {
+          if (imgs.length >= 12) { err.textContent = 'ใส่ได้สูงสุด 12 ภาพ'; break; }
+          const blob = await resizeImage(file, 1200, 0.82);
+          const r = await A('/admin/upload', { method: 'POST', body: blob, contentType: 'image/jpeg' });
+          imgs.push(r.url); drawThumbs();
+        } catch (ex) { err.textContent = ex.message; }
+      }
+      e.target.value = '';
+    });
+    const del = $('#delBtn', b);
+    if (del) del.addEventListener('click', function () {
+      if (!confirm('ลบ “' + p.title + '” ถาวร รวมรูปและไฟล์แพ็กเกจ?')) return;
+      busy(this, async () => { await A('/admin/product/delete', { method: 'POST', json: { id: p.id } }); toast('ลบแล้ว'); closeMod(); render(); });
+    });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('button[type=submit]', f), err = $('#pErr', b);
+      err.textContent = '';
+      const fd = Object.fromEntries(new FormData(f).entries());
+      const file = $('#pkgIn', b).files[0];
+      if (fd.pkgType === 'file' && file && file.size > 4 * 1024 * 1024) { err.textContent = 'ไฟล์ใหญ่เกิน 4 MB กรุณาใช้ตัวเลือก “ใช้ลิงก์” แทน'; return; }
+      if (fd.pkgType === 'file' && !file && !(p.pkgType === 'file' && p.pkgName)) { err.textContent = 'กรุณาเลือกไฟล์แพ็กเกจ หรือเปลี่ยนเป็น “ยังไม่มี”'; return; }
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
+      try {
+        const r = await A('/admin/product', { method: 'POST', json: Object.assign({}, fd, { id: p.id || '', images: imgs, priceNum: Number(fd.priceNum) || 0, minLevel: Number(fd.minLevel) }) });
+        if (fd.pkgType === 'file' && file) {
+          btn.textContent = 'กำลังอัปโหลดไฟล์…';
+          await A('/admin/package?pid=' + encodeURIComponent(r.id) + '&name=' + encodeURIComponent(file.name), { method: 'POST', body: file, contentType: 'application/octet-stream' });
+        }
+        toast('บันทึกแล้ว'); closeMod(); render();
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = 'บันทึก'; }
+    });
+  }
+
+  async function moveProd(id, d) {
+    const ids = st.data.products.map((p) => p.id);
+    const i = ids.indexOf(id), j = i + d;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    await A('/admin/reorder', { method: 'POST', json: { ids } });
+    render();
+  }
+
+  /* ---------- แพ็กเกจสมาชิก ---------- */
+  async function tPlans(pane) {
+    st.data = await A('/admin/data');
+    const plans = st.data.plans;
+    pane.innerHTML = `<p class="muted">แก้ไขราคาและสิทธิ์ของแพ็กเกจที่แสดงบนหน้าแรก จำนวนวัน 0 = ตลอดชีพ ราคาที่สมาชิกจ่ายคำนวณจากที่นี่เท่านั้น</p>
+      <form id="plF" class="stack">${plans.map(planEd).join('')}
+      <p class="err" id="plErr" role="alert"></p>
+      <div class="row"><button class="btn btn-ghost" type="button" data-act="addPlan">+ เพิ่มแพ็กเกจ</button><button class="btn btn-primary" type="submit">บันทึกแพ็กเกจ</button></div></form>`;
+  }
+  function planEd(p, i) {
+    return `<div class="plan-ed" data-plan>
+      <div class="two"><label class="field">รหัส (a-z, 0-9, -)<input data-k="id" value="${esc(p.id)}" maxlength="20" required></label><label class="field">ชื่อแพ็กเกจ<input data-k="name" value="${esc(p.name)}" maxlength="40" required></label></div>
+      <div class="two"><label class="field">ราคา (บาท)<input data-k="price" type="number" min="0" value="${esc(p.price)}" required></label><label class="field">จำนวนวัน (0 = ตลอดชีพ)<input data-k="days" type="number" min="0" step="1" value="${esc(p.days)}" required></label></div>
+      <div class="two"><label class="field">ระดับสิทธิ์<select data-k="level"><option value="1" ${p.level === 1 ? 'selected' : ''}>สมาชิก (โหลดระบบระดับสมาชิก)</option><option value="2" ${p.level === 2 ? 'selected' : ''}>VIP (โหลดได้ทุกระบบ)</option></select></label><label class="field">ป้ายกำกับ (เช่น คุ้มที่สุด)<input data-k="badge" value="${esc(p.badge)}" maxlength="20"></label></div>
+      <label class="field">สิทธิ์ที่ได้ (1 บรรทัด = 1 ข้อ)<textarea data-k="perks">${esc((p.perks || []).join('\n'))}</textarea></label>
+      <div><button class="btn btn-danger btn-sm" type="button" data-rmplan>ลบแพ็กเกจนี้</button></div></div>`;
+  }
+  function readPlans() {
+    return $$('[data-plan]').map((el) => {
+      const g = (k) => el.querySelector('[data-k=' + k + ']').value;
+      return { id: g('id'), name: g('name'), price: Number(g('price')), days: Number(g('days')), level: Number(g('level')), badge: g('badge'), perks: g('perks').split('\n') };
+    });
+  }
+
+  /* ---------- ตั้งค่า ---------- */
+  async function tSettings(pane) {
+    st.data = await A('/admin/data');
+    const s = st.data.settings;
+    const row = (k, label, extra) => `<label class="field">${label}<input name="${k}" value="${esc(s[k])}" maxlength="1000" ${extra || ''}></label>`;
+    pane.innerHTML = `<form id="sF" class="box">
+      <h2>ข้อมูลหน้าเว็บ</h2>
+      <div class="two">${row('siteName', 'ชื่อเว็บ/แบรนด์')}${row('footer', 'ข้อความท้ายเว็บ')}</div>
+      ${row('heroTitle', 'หัวข้อใหญ่หน้าแรก')}${row('heroSub', 'คำอธิบายใต้หัวข้อ')}
+      <div class="two">${row('phone', 'เบอร์โทร')}${row('email', 'อีเมลติดต่อ')}</div>
+      ${row('lineId', 'LINE ID (ขึ้นต้นด้วย @)')}
+      <div class="sep"></div><h2>บัญชีรับเงิน</h2>
+      ${row('promptpayId', 'เลขพร้อมเพย์ (เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/เลขนิติบุคคล 13 หลัก)', 'inputmode="numeric"')}
+      <div class="two">${row('accountName', 'ชื่อบัญชี (แสดงให้ผู้โอนตรวจสอบ)')}${row('bankInfo', 'บัญชีธนาคารสำรอง (ถ้ามี)')}</div>
+      <p class="hint">ตรวจเลขพร้อมเพย์ให้ถูกต้อง เพราะเงินจากลูกค้าจะเข้าบัญชีนี้ทันที</p>
+      <div class="sep"></div><h2>ระบบกันแคปหน้าจอ</h2>
+      <label class="field">สถานะ<select name="shield"><option value="on" ${s.shield !== 'off' ? 'selected' : ''}>เปิด (หน้าจอจะดำเมื่อมีการแคปบนคอมพิวเตอร์)</option><option value="off" ${s.shield === 'off' ? 'selected' : ''}>ปิด</option></select></label>
+      <p class="hint">ทำงานได้บนคอมพิวเตอร์เป็นหลัก ส่วนมือถือและการถ่ายรูปหน้าจอด้วยกล้องเว็บไม่สามารถป้องกันได้ จึงมีลายน้ำอีเมลสมาชิกช่วยตามรอย</p>
+      <p class="err" id="sErr" role="alert"></p>
+      <div><button class="btn btn-primary" type="submit">บันทึกการตั้งค่า</button></div></form>`;
+  }
+
+  /* ---------- บัญชี ---------- */
+  async function tAccount(pane) {
+    st.data = await A('/admin/data');
+    pane.innerHTML = `<form id="aF" class="box" style="max-width:480px"><h2>เปลี่ยนรหัสผ่านแอดมิน</h2>
+      <p class="muted sm">อีเมลแอดมิน: ${esc(st.data.email)} — ควรเปลี่ยนรหัสผ่านเริ่มต้นทันที</p>
+      <label class="field">รหัสผ่านเดิม<input type="password" name="oldPassword" autocomplete="current-password" required></label>
+      <label class="field">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)<input type="password" name="newPassword" autocomplete="new-password" minlength="8" required></label>
+      <p class="err" role="alert"></p><button class="btn btn-primary" type="submit">เปลี่ยนรหัสผ่าน</button></form>`;
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    const tab = t.closest('[data-tab]');
+    if (tab) { st.tab = tab.dataset.tab; $$('[data-tab]').forEach((x) => x.classList.toggle('on', x === tab)); render(); return; }
+    const fl = t.closest('[data-filter]');
+    if (fl) { st.filter = fl.dataset.filter; render(); return; }
+    const od = t.closest('[data-order]');
+    if (od) { const [uid, oid] = od.dataset.order.split('|'); openOrder(uid, oid); return; }
+    const us = t.closest('[data-user]');
+    if (us) { openUser(us.dataset.user); return; }
+    const ed = t.closest('[data-edit]');
+    if (ed) { prodForm(st.data.products.find((p) => p.id === ed.dataset.edit)); return; }
+    const mv = t.closest('[data-mv]');
+    if (mv) { const [id, d] = mv.dataset.mv.split('|'); moveProd(id, +d).catch((x) => toast(x.message, true)); return; }
+    const act = t.closest('[data-act]');
+    if (act) {
+      if (act.dataset.act === 'reload') render();
+      if (act.dataset.act === 'newProd') prodForm(null);
+      if (act.dataset.act === 'addPlan') {
+        const f = $('#plF'); const wrap = document.createElement('div');
+        wrap.innerHTML = planEd({ id: 'plan' + (Date.now() % 10000), name: '', price: 0, days: 30, level: 1, badge: '', perks: [] });
+        f.insertBefore(wrap.firstElementChild, f.querySelector('#plErr'));
+      }
+      return;
+    }
+    if (t.closest('[data-rmplan]')) { const el = t.closest('[data-plan]'); if ($$('[data-plan]').length > 1) el.remove(); else toast('ต้องมีอย่างน้อย 1 แพ็กเกจ', true); return; }
+    if (t.closest('#logout')) { U.setToken('admin', null); st.data = null; loginView(); }
+  });
+
+  document.addEventListener('submit', async (e) => {
+    const f = e.target;
+    if (f.id === 'plF') {
+      e.preventDefault();
+      const err = $('#plErr'); err.textContent = '';
+      try { const r = await A('/admin/plans', { method: 'POST', json: { plans: readPlans() } }); st.data.plans = r.plans; toast('บันทึกแพ็กเกจแล้ว'); render(); }
+      catch (ex) { err.textContent = ex.message; }
+    } else if (f.id === 'sF') {
+      e.preventDefault();
+      const err = $('#sErr'); err.textContent = '';
+      try { await A('/admin/settings', { method: 'POST', json: Object.fromEntries(new FormData(f).entries()) }); toast('บันทึกการตั้งค่าแล้ว'); st.data = null; }
+      catch (ex) { err.textContent = ex.message; }
+    } else if (f.id === 'aF') {
+      e.preventDefault();
+      const err = $('.err', f); err.textContent = '';
+      try { await A('/admin/password', { method: 'POST', json: Object.fromEntries(new FormData(f).entries()) }); f.reset(); toast('เปลี่ยนรหัสผ่านแล้ว'); }
+      catch (ex) { err.textContent = ex.message; }
+    }
+  });
+
+  async function start() {
+    if (!U.token('admin')) { loginView(); return; }
+    await refreshDash();
+    if (!U.token('admin')) { loginView(); return; }
+    shell();
+  }
+  start();
+})();

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>getwebpak — เว็บพร้อมใช้ ซื้อแล้วโหลดไปใช้ได้เลย</title>
+  <meta name="description" content="รวมระบบและเว็บแอปสำเร็จรูป ดูหน้าตาและการทำงานจริงก่อนซื้อ ซื้อแยกชิ้นหรือสมัครสมาชิกเพื่อโหลดได้ไม่อั้น">
+  <meta property="og:title" content="getwebpak — เว็บพร้อมใช้ ซื้อแล้วโหลดไปใช้ได้เลย">
+  <meta property="og:description" content="ดูตัวอย่างหน้าตาและการทำงานจริง ซื้อแล้วโหลดแพ็กเกจไปใช้ได้ทันที">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span id="brandName">getwebpak</span></a>
+      <nav class="nav-links" id="navLinks" aria-label="เมนูหลัก">
+        <a href="#works">ผลงาน</a>
+        <a href="#plans">แพ็กเกจสมาชิก</a>
+        <a href="#how">วิธีสั่งซื้อ</a>
+        <a href="#contact">ติดต่อ</a>
+      </nav>
+      <div class="nav-r">
+        <a class="btn btn-soft btn-sm" id="navAcc" href="/member" data-auth="login">เข้าสู่ระบบ</a>
+        <button class="burger" id="burger" type="button" aria-label="เปิดเมนู" aria-expanded="false"><span></span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="top">
+      <div class="wrap hero-in">
+        <div>
+          <h1 id="heroTitle">เว็บพร้อมใช้ ซื้อแล้วโหลดไปใช้ได้เลย</h1>
+          <p class="lead" id="heroSub"></p>
+          <div class="row">
+            <a class="btn btn-primary" href="#works">ดูตัวอย่างผลงาน</a>
+            <a class="btn btn-ghost" href="#plans">ดูแพ็กเกจสมาชิก</a>
+          </div>
+          <ul class="trust">
+            <li>ดูหน้าตาและการทำงานจริงก่อนซื้อ</li>
+            <li>จ่ายผ่าน PromptPay โหลดได้ทันทีที่อนุมัติ</li>
+            <li>มีทีมช่วยแนะนำการติดตั้งทาง LINE</li>
+          </ul>
+        </div>
+        <div class="pv" aria-hidden="true">
+          <div class="pv-bar"><i></i><i></i><i></i><span>ตัวอย่างการทำงาน</span></div>
+          <div class="pv-vp">
+            <div class="pv-track" id="pvTrack">
+              <div class="pv-sk"><i style="width:55%"></i><i style="width:90%"></i><div class="g"><i class="b"></i><i class="b"></i><i class="b"></i></div><i style="width:75%"></i><i class="c"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="works">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>ผลงานเว็บไซต์และระบบ</h2>
+          <p>เลือกดูหน้าตาและการทำงานจริงของแต่ละระบบ แตะที่การ์ดเพื่อเลื่อนดูภาพตัวอย่างทั้งหมด</p>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="grid" id="grid"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div>
+        <p class="muted center" id="emptyMsg" hidden></p>
+      </div>
+    </section>
+
+    <section class="sec alt" id="plans">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>สมัครสมาชิกเพื่อโหลดแพ็กเกจ</h2>
+          <p>สมัครครั้งเดียว โหลดแพ็กเกจที่เปิดให้สมาชิกได้ไม่จำกัด ไม่อยากสมัครก็ซื้อแยกเป็นชิ้นได้จากหน้าผลงาน</p>
+        </div>
+        <div class="plans" id="planGrid"></div>
+        <p class="plan-note">ชำระผ่าน PromptPay แล้วแนบสลิป ทีมงานตรวจสอบและเปิดสิทธิ์ให้ตามปกติภายในวันเดียวกัน</p>
+      </div>
+    </section>
+
+    <section class="sec" id="how">
+      <div class="wrap">
+        <div class="sec-head"><h2>วิธีสั่งซื้อ</h2></div>
+        <ol class="steps">
+          <li><h3>เลือกระบบหรือแพ็กเกจ</h3><p>ดูตัวอย่างหน้าตาและฟีเจอร์ แล้วกดซื้อหรือสมัครสมาชิก</p></li>
+          <li><h3>จ่ายผ่าน PromptPay</h3><p>สแกน QR ที่มียอดเงินให้แล้ว โอนเสร็จแนบสลิปในหน้าเดียวกัน</p></li>
+          <li><h3>โหลดไปใช้งาน</h3><p>อนุมัติแล้วกดดาวน์โหลดที่หน้าสมาชิก ติดขัดตรงไหนทักไลน์ได้เลย</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="sec alt" id="contact">
+      <div class="wrap">
+        <div class="sec-head"><h2>ติดต่อเรา</h2></div>
+        <div class="contacts">
+          <a class="ccard" id="ctPhone" href="tel:0961450496"><small>โทรศัพท์</small><b class="sel" id="ctPhoneT">096-1450496</b></a>
+          <a class="ccard" id="ctMail" href="mailto:taripobwork@gmail.com"><small>อีเมล</small><b class="sel" id="ctMailT">taripobwork@gmail.com</b></a>
+          <a class="ccard" href="#" data-line="สนใจสอบถามเว็บไซต์ครับ/ค่ะ"><small>LINE ID แตะเพื่อแอด</small><b class="sel" id="ctLineT">@138xfjpp</b></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <span id="footText"></span>
+      <span><a href="/member">สมาชิก</a> &nbsp; <a href="/admin">หลังร้าน</a></span>
+    </div>
+  </footer>
+
+  <button class="btn btn-line fab" type="button" data-line="สนใจสอบถามเว็บไซต์ครับ/ค่ะ" aria-label="แอดไลน์">แอดไลน์</button>
+
+  <div class="modal" id="pm" hidden>
+    <div class="sheet lg" role="dialog" aria-modal="true" aria-label="รายละเอียดสินค้า">
+      <button class="x" data-close type="button" aria-label="ปิด">✕</button>
+      <div class="pm">
+        <div class="pm-shots">
+          <div class="frame">
+            <div class="pv-bar"><i></i><i></i><i></i><span id="pmCount"></span></div>
+            <div class="frame-body" id="pmShots"></div>
+          </div>
+        </div>
+        <div class="pm-info" id="pmInfo"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/common.js"></script>
+  <script src="/shield.js"></script>
+  <script src="/qrcode.js"></script>
+  <script src="/promptpay.js"></script>
+  <script src="/shop.js"></script>
+  <script src="/public.js"></script>
+</body>
+</html>
