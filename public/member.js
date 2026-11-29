@@ -72,7 +72,13 @@
         <p class="sm muted">ยอมรับข้อกำหนดเวอร์ชัน ${esc(u.consentV || '-')} เมื่อ ${esc(U.fmtDT(u.consentAt))}</p>
         <label class="lgm"><input type="checkbox" id="mktCk" ${u.mkt ? 'checked' : ''}> <span>รับข่าวสาร โปรโมชัน และข้อเสนอพิเศษ รวมถึงข้อเสนอวันเกิด (เปลี่ยนได้ทุกเมื่อ)</span></label>
         <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" type="button" data-legal="terms">ข้อกำหนดการใช้งาน</button><button class="btn btn-ghost btn-sm" type="button" data-legal="privacy">นโยบายความเป็นส่วนตัว</button></div>
-        <p class="hint">ขอเข้าถึง แก้ไข ลบข้อมูล หรือใช้สิทธิ์อื่นตาม PDPA ได้ที่ช่องทางติดต่อของเว็บ</p></section>
+        <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-soft btn-sm" type="button" id="exBtn">ดาวน์โหลดข้อมูลของฉัน</button><button class="btn btn-danger btn-sm" type="button" id="delBtn">ลบบัญชี</button></div>
+        <form id="delF" class="stack" style="max-width:380px;margin-top:12px" hidden>
+          <p class="sm muted">การลบบัญชีย้อนกลับไม่ได้ สิทธิ์สมาชิก สินค้าที่ซื้อ และโพสขายจะหายไป (ประวัติออเดอร์เก็บไว้ตามกฎหมายบัญชี/ภาษี ตามนโยบายความเป็นส่วนตัว)</p>
+          ${u.email.endsWith('.invalid') ? '' : '<div class="row" style="gap:10px;align-items:center"><button class="btn btn-soft btn-sm" type="button" id="delSend">ส่งรหัสไปที่อีเมล</button><span class="sm muted" id="delTo"></span></div><label class="field">รหัสยืนยัน 6 หลัก<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>'}
+          <label class="field">พิมพ์คำว่า ลบบัญชี<input name="confirm" autocomplete="off"></label>
+          <p class="err" role="alert"></p><button class="btn btn-danger" type="submit">ยืนยันลบบัญชีถาวร</button></form>
+        <p class="hint">ขอแก้ไขหรือใช้สิทธิ์อื่นตาม PDPA ได้ที่ช่องทางติดต่อของเว็บ</p></section>
       <section class="panel" id="dl"><h2>${esc(T('m.dl'))}</h2>
         ${me.downloads.length ? `<div class="list">${me.downloads.map(dlRow).join('')}</div>` : `<div class="empty">${esc(T('m.nodl'))}</div>`}
         <details style="margin-top:16px"><summary class="sm" style="cursor:pointer;font-weight:600">${esc(T('m.gt'))}</summary>
@@ -155,6 +161,23 @@
       return;
     }
     if (e.target.closest('#logout')) { Shop.logout(); return; }
+    if (e.target.closest('#delBtn')) { const f = $('#delF'); f.hidden = !f.hidden; return; }
+    if (e.target.closest('#exBtn')) {
+      try {
+        const d = await api('/member/export', { auth: 'member' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
+        a.download = 'my-data.json'; document.body.appendChild(a); a.click(); a.remove();
+      } catch (ex) { toast(ex.message, true); }
+      return;
+    }
+    const ds = e.target.closest('#delSend');
+    if (ds) {
+      ds.disabled = true;
+      try { const r = await api('/member/delete/code', { method: 'POST', auth: 'member', json: {} }); $('#delTo').textContent = 'ส่งไปที่ ' + r.to; toast('ส่งรหัสแล้ว'); setTimeout(() => { ds.disabled = false; }, 60000); }
+      catch (ex) { toast(ex.message, true); ds.disabled = false; }
+      return;
+    }
     const ps = e.target.closest('#pwSend');
     if (ps) {
       ps.disabled = true;
@@ -165,6 +188,13 @@
 
   document.addEventListener('submit', async (e) => {
     const f = e.target;
+    if (f.id === 'delF') {
+      e.preventDefault();
+      const er = f.querySelector('.err'); er.textContent = '';
+      try { await api('/member/delete', { method: 'POST', auth: 'member', json: Object.fromEntries(new FormData(f).entries()) }); Shop.logout(); toast('ลบบัญชีแล้ว'); }
+      catch (ex) { er.textContent = ex.message; }
+      return;
+    }
     if (f.id !== 'pwF' && f.id !== 'pfF') return;
     e.preventDefault();
     const err = f.querySelector('.err');

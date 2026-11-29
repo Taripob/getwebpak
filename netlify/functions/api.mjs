@@ -543,7 +543,7 @@ async function otpIssue(u, purpose, now) {
   if (old && now - old.sent < 60000) throw new HttpError(429, "ส่งรหัสไปแล้ว กรุณารอ 1 นาทีก่อนขอรหัสใหม่");
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
   await D().setJSON(k, { h: otpHash(u.id, purpose, code), p: purpose, exp: now + OTP_TTL, tries: 0, sent: now });
-  const what = purpose === "reset" ? "รีเซ็ตรหัสผ่าน" : "เปลี่ยนรหัสผ่าน";
+  const what = purpose === "reset" ? "รีเซ็ตรหัสผ่าน" : purpose === "del" ? "ลบบัญชี" : "เปลี่ยนรหัสผ่าน";
   const text = `รหัสยืนยันสำหรับ${what}: ${code}\nรหัสนี้ใช้ได้ภายใน 3 นาที เป็นความลับเฉพาะตัว ห้ามเปิดเผยให้ผู้ใด รวมถึงผู้ที่อ้างว่าเป็นทีมงาน getwebpak\nหากท่านไม่ได้เป็นผู้ขอ โปรดละเว้นอีเมลนี้`;
   const html = `<div style="font-family:Arial,'Noto Sans Thai',sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:14px">
 <h2 style="margin:0 0 8px">getwebpak</h2><p style="margin:0 0 14px;color:#475569">รหัสยืนยันสำหรับ${what}</p>
@@ -876,7 +876,7 @@ export default async (req, context) => {
         return json({ ok: true, user: pubUser(u) });
       }
 
-      if (!(u.consent && u.consent.v === TERMS_VERSION) && !(m === "GET" && path === "/member/me") && path !== "/member/profile") {
+      if (!(u.consent && u.consent.v === TERMS_VERSION) && !(m === "GET" && path === "/member/me") && path !== "/member/profile" && path !== "/member/export" && !path.startsWith("/member/delete")) {
         throw new HttpError(403, "กรุณายอมรับข้อกำหนดและนโยบายความเป็นส่วนตัวฉบับล่าสุดก่อนใช้งานต่อ");
       }
 
@@ -1128,6 +1128,34 @@ export default async (req, context) => {
           } else throw new HttpError(400, "คำสั่งไม่ถูกต้อง");
           return json({ ok: true, order: orderView(order) });
         }
+      }
+
+      /* สิทธิ์ตาม PDPA: ดาวน์โหลดข้อมูลของตัวเอง / ลบบัญชี */
+      if (m === "GET" && path === "/member/export") {
+        const [orders, posts, invs] = await Promise.all([ordersOf(u.id), loadSellerProducts(), D().list({ prefix: `inv/${u.id}/` })]);
+        const invoices = (await getMany(D(), invs.blobs.map((b) => b.key))).filter(Boolean);
+        const { salt, hash, ...safe } = u;
+        return json({ exportedAt: new Date(now).toISOString(), account: safe, orders: orders.map(orderView), sellerPosts: posts.filter((x) => x.ownerId === u.id), feeInvoices: invoices });
+      }
+      if (m === "POST" && path === "/member/delete/code") {
+        if (u.email.endsWith(".invalid")) return json({ ok: true, to: "" });
+        await throttleCheck(ip, "delcode", 6, HOUR); await throttleHit(ip, "delcode", HOUR);
+        await otpIssue(u, "del", now);
+        return json({ ok: true, to: u.email.replace(/^(.).*(@.*)$/, "$1***$2") });
+      }
+      if (m === "POST" && path === "/member/delete") {
+        const b = await readJson(req);
+        if (String(b.confirm || "").trim() !== "ลบบัญชี") throw new HttpError(400, 'กรุณาพิมพ์คำว่า "ลบบัญชี" เพื่อยืนยัน');
+        await throttleCheck(ip, "delacc", 10, HOUR);
+        if (!u.email.endsWith(".invalid")) { try { await otpCheck(u, "del", b.code, now); } catch (e) { await throttleHit(ip, "delacc", HOUR); throw e; } }
+        const invs = await D().list({ prefix: `inv/${u.id}/` });
+        if ((await getMany(D(), invs.blobs.map((x) => x.key))).some((v) => v && v.status === "open")) throw new HttpError(400, "ยังมีบิลค่าธรรมเนียมผู้ขายค้างชำระ กรุณาชำระก่อนลบบัญชี");
+        for (const sp of (await loadSellerProducts()).filter((x) => x.ownerId === u.id)) await D().delete("sp/" + sp.id).catch(() => {});
+        await D().delete(emailKey(u.email)).catch(() => {});
+        if (u.lineSub) await D().delete("ls/" + u.lineSub).catch(() => {});
+        await D().delete(`otp/${u.id}`).catch(() => {});
+        await D().delete("u/" + u.id);
+        return json({ ok: true });
       }
 
       if (m === "POST" && path === "/member/password/code") {
