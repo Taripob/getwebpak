@@ -52,7 +52,19 @@
           <label class="field"><span data-i18n="a.pw"></span><input type="password" name="password" autocomplete="current-password" required></label>
           <p class="err" role="alert"></p>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="a.in"></button>
-          <p class="hint center" data-i18n="a.fg"></p>
+          <p class="hint center"><button type="button" class="link-btn" id="fgBtn">ลืมรหัสผ่าน? รับรหัสยืนยันทางอีเมล</button></p>
+        </form>
+        <form id="rsF" class="stack" hidden>
+          <p class="sm muted">กรอกอีเมลที่สมัครไว้ ระบบจะส่งรหัส 6 หลักไปที่อีเมล รหัสใช้ได้ภายใน 3 นาที และห้ามบอกใคร</p>
+          <label class="field"><span data-i18n="a.em"></span><input type="email" name="email" autocomplete="username" required></label>
+          <button class="btn btn-soft btn-block" type="button" id="rsSend">ส่งรหัสไปที่อีเมล</button>
+          <div id="rsStep2" class="stack" hidden>
+            <label class="field"><span>รหัสยืนยัน 6 หลัก</span><input name="code" inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="one-time-code"></label>
+            <label class="field"><span>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</span><input type="password" name="newPassword" autocomplete="new-password" minlength="8"></label>
+            <button class="btn btn-primary btn-block" type="submit">ตั้งรหัสผ่านใหม่</button>
+          </div>
+          <p class="err" role="alert"></p>
+          <button type="button" class="link-btn" id="rsBack">กลับไปเข้าสู่ระบบ</button>
         </form>
         <form id="regF" class="stack" hidden>
           <label class="field"><span data-i18n="a.nm"></span><input name="name" autocomplete="name" maxlength="80" required></label>
@@ -112,6 +124,30 @@
     m.querySelector('#regF').addEventListener('submit', (e) => {
       if (!rg) { e.preventDefault(); e.stopImmediatePropagation(); m.querySelector('#regF .err').textContent = 'กรุณากด "อ่านและยอมรับ" แล้วเลื่อนอ่านข้อกำหนดให้สุดก่อนสมัคร'; }
     }, true);
+    const rsF = m.querySelector('#rsF'), rsErr = rsF.querySelector('.err');
+    m.querySelector('#fgBtn').addEventListener('click', () => setMode('rs'));
+    m.querySelector('#rsBack').addEventListener('click', () => setMode('login'));
+    let rsT = 0;
+    m.querySelector('#rsSend').addEventListener('click', async (e) => {
+      const b = e.currentTarget; rsErr.textContent = '';
+      b.disabled = true;
+      try {
+        await api('/member/reset/request', { method: 'POST', json: { email: rsF.email.value } });
+        rsF.querySelector('#rsStep2').hidden = false; rsF.code.required = true; rsF.newPassword.required = true; rsF.code.focus();
+        toast('ถ้ามีอีเมลนี้ในระบบ เราส่งรหัสให้แล้ว (หมดอายุใน 3 นาที)');
+        let n = 60; clearInterval(rsT);
+        rsT = setInterval(() => { n--; b.textContent = n > 0 ? 'ส่งรหัสอีกครั้งได้ใน ' + n + ' วิ' : 'ส่งรหัสอีกครั้ง'; if (n <= 0) { clearInterval(rsT); b.disabled = false; } }, 1000);
+        b.textContent = 'ส่งรหัสอีกครั้งได้ใน 60 วิ';
+      } catch (ex) { rsErr.textContent = ex.message; b.disabled = false; }
+    });
+    rsF.addEventListener('submit', async (e) => {
+      e.preventDefault(); rsErr.textContent = '';
+      try {
+        await api('/member/reset/confirm', { method: 'POST', json: { email: rsF.email.value, code: rsF.code.value, newPassword: rsF.newPassword.value } });
+        toast('ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบ');
+        const em = rsF.email.value; rsF.reset(); rsF.querySelector('#rsStep2').hidden = true; setMode('login'); m.querySelector('#loginF').email.value = em;
+      } catch (ex) { rsErr.textContent = ex.message; }
+    });
     submit(m.querySelector('#loginF'), '/member/login');
     submit(m.querySelector('#regF'), '/member/register');
     initGoogle(m, settle);
@@ -164,6 +200,9 @@
     m.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
     m.querySelector('#loginF').hidden = mode !== 'login';
     m.querySelector('#regF').hidden = mode !== 'reg';
+    m.querySelector('#rsF').hidden = mode !== 'rs';
+    m.querySelector('.seg').hidden = mode === 'rs';
+    const gb = m.querySelector('#gBox'); if (gb) gb.dataset.hide = mode === 'rs' ? '1' : '';
   }
 
   function openAuth(mode) {

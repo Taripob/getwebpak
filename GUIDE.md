@@ -129,3 +129,14 @@ SiteDrop, Webzaa, Dropweb, Pakweb, Siteny, Webkub, Launchly, Zipsite, Webpak, Ki
 5. กดเปลี่ยน Channel เป็น **Published** (ไม่เช่นนั้นมีแต่ผู้พัฒนาที่ล็อกอินได้)
 - ไม่ได้อีเมลจาก LINE: ระบบสร้างอีเมลภายใน `line-xxxx@line.invalid` ให้ ผู้ใช้ยังใช้งานได้ตามปกติ
 - ไม่ผูกอัตโนมัติกับบัญชีอีเมลเดิม เพื่อกันการสวมบัญชี
+
+## 15. รหัสยืนยันทางอีเมล (ลืมรหัสผ่าน / เปลี่ยนรหัสผ่าน)
+
+ส่งรหัส 6 หลัก หมดอายุใน 3 นาที ผ่าน Gmail (Traipobwork@gmail.com) ใช้กับ "ลืมรหัสผ่าน" และ "เปลี่ยนรหัสผ่าน" ในหน้าสมาชิก (ไม่ต้องใช้รหัสเดิมแล้ว)
+
+1. เข้า Google Account ของ Traipobwork@gmail.com → Security → เปิด **2-Step Verification**
+2. ไปที่ https://myaccount.google.com/apppasswords สร้าง App password ชื่อ `getwebpak` จะได้รหัส 16 ตัว (ไม่ใช่รหัสผ่านอีเมลปกติ)
+3. Netlify → Environment variables เพิ่ม `GMAIL_USER` = `Traipobwork@gmail.com` และ `GMAIL_APP_PASSWORD` = รหัส 16 ตัว (ไม่มีช่องว่าง) แล้ว Deploy ใหม่
+- กันเดา: ผิดเกิน 5 ครั้งรหัสถูกยกเลิก, ขอรหัสใหม่ได้ทุก 60 วินาที, จำกัดต่อ IP
+- บัญชีที่สมัครด้วย LINE โดยไม่มีอีเมล (`@line.invalid`) ใช้ระบบนี้ไม่ได้ ให้ล็อกอินด้วย LINE
+- Gmail ส่งฟรีได้ประมาณ 500 ฉบับ/วัน ถ้าโตกว่านี้ค่อยย้ายไปบริการอย่าง Resend

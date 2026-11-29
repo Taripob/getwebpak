@@ -543,3 +543,4 @@ html[lang="lo"] body{line-height:1.8}
 @media(max-width:560px){.sheet.lgs{padding:16px 12px 12px}.lgbody{max-height:50vh}}
 
 .btn-line{background:#06c755;color:#fff;border:0;margin-top:10px}.btn-line:hover{filter:brightness(.95)}
+#gBox[data-hide="1"]{display:none!important}

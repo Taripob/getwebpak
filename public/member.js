@@ -94,7 +94,9 @@
         </form></section>
       <section class="panel"><h2>${esc(T('m.pwt'))}</h2>
         <form id="pwF" class="stack" style="max-width:380px">
-          <label class="field">${esc(T('m.pwo'))}<input type="password" name="oldPassword" autocomplete="current-password" required></label>
+          <p class="sm muted">เพื่อความปลอดภัย ระบบจะส่งรหัส 6 หลักไปที่อีเมลของคุณ (ใช้ได้ภายใน 3 นาที ห้ามบอกใคร)</p>
+          <div class="row" style="gap:10px;align-items:center"><button class="btn btn-soft btn-sm" type="button" id="pwSend">ส่งรหัสไปที่อีเมล</button><span class="sm muted" id="pwTo"></span></div>
+          <label class="field">รหัสยืนยัน 6 หลัก<input name="code" inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="one-time-code" required></label>
           <label class="field">${esc(T('m.pwn'))}<input type="password" name="newPassword" autocomplete="new-password" minlength="8" required></label>
           <p class="err" role="alert"></p>
           <button class="btn btn-ghost" type="submit">${esc(T('m.pws'))}</button>
@@ -152,7 +154,13 @@
       catch (ex) { toast(ex.message, true); }
       return;
     }
-    if (e.target.closest('#logout')) { Shop.logout(); }
+    if (e.target.closest('#logout')) { Shop.logout(); return; }
+    const ps = e.target.closest('#pwSend');
+    if (ps) {
+      ps.disabled = true;
+      try { const r = await api('/member/password/code', { method: 'POST', auth: 'member', json: {} }); $('#pwTo').textContent = 'ส่งไปที่ ' + r.to; toast('ส่งรหัสแล้ว'); setTimeout(() => { ps.disabled = false; }, 60000); }
+      catch (ex) { toast(ex.message, true); ps.disabled = false; }
+    }
   });
 
   document.addEventListener('submit', async (e) => {

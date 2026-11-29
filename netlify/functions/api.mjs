@@ -525,6 +525,48 @@ const quotaView = (u, S, q, now = Date.now()) => {
   return { posts: { used: q.posts, limit: l.posts }, buys: { used: q.acq.length, limit: l.buys } };
 };
 
+
+/* ---------- รหัสยืนยันทางอีเมล (OTP 6 หลัก หมดอายุ 3 นาที) ---------- */
+const OTP_TTL = 3 * MIN;
+async function sendMail(to, subject, html, text) {
+  if (typeof globalThis.__mailHook === "function") return globalThis.__mailHook({ to, subject, html, text });
+  const user = String(process.env.GMAIL_USER || ""), pass = String(process.env.GMAIL_APP_PASSWORD || "");
+  if (!user || !pass) throw new HttpError(400, "ยังไม่ได้ตั้งค่าการส่งอีเมล กรุณาติดต่อผู้ดูแล");
+  const nm = await import("nodemailer");
+  const tr = (nm.default || nm).createTransport({ service: "gmail", auth: { user, pass } });
+  await tr.sendMail({ from: `"getwebpak" <${user}>`, to, subject, html, text });
+}
+const otpHash = (uid, purpose, code) => crypto.createHmac("sha256", secret()).update(`otp|${uid}|${purpose}|${code}`).digest("hex");
+async function otpIssue(u, purpose, now) {
+  const k = `otp/${u.id}`;
+  const old = await D().get(k, { type: "json" });
+  if (old && now - old.sent < 60000) throw new HttpError(429, "ส่งรหัสไปแล้ว กรุณารอ 1 นาทีก่อนขอรหัสใหม่");
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  await D().setJSON(k, { h: otpHash(u.id, purpose, code), p: purpose, exp: now + OTP_TTL, tries: 0, sent: now });
+  const what = purpose === "reset" ? "รีเซ็ตรหัสผ่าน" : "เปลี่ยนรหัสผ่าน";
+  const text = `รหัสยืนยันสำหรับ${what}: ${code}\nรหัสนี้ใช้ได้ภายใน 3 นาที เป็นความลับเฉพาะตัว ห้ามเปิดเผยให้ผู้ใด รวมถึงผู้ที่อ้างว่าเป็นทีมงาน getwebpak\nหากท่านไม่ได้เป็นผู้ขอ โปรดละเว้นอีเมลนี้`;
+  const html = `<div style="font-family:Arial,'Noto Sans Thai',sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #e5e7eb;border-radius:14px">
+<h2 style="margin:0 0 8px">getwebpak</h2><p style="margin:0 0 14px;color:#475569">รหัสยืนยันสำหรับ${what}</p>
+<div style="font-size:34px;letter-spacing:10px;font-weight:700;background:#f1f5f9;border-radius:10px;padding:14px;text-align:center">${code}</div>
+<p style="margin:16px 0 6px"><b>รหัสนี้ใช้ได้ภายใน 3 นาที</b> นับจากเวลาที่ได้รับอีเมลนี้</p>
+<p style="margin:0 0 6px;color:#b91c1c"><b>ข้อมูลลับเฉพาะตัว ห้ามเปิดเผยรหัสนี้ให้ผู้ใด</b> รวมถึงผู้ที่อ้างว่าเป็นทีมงาน getwebpak ทีมงานจะไม่ขอรหัสนี้จากท่านทุกกรณี</p>
+<p style="margin:0;color:#64748b;font-size:13px">หากท่านไม่ได้เป็นผู้ขอรหัสนี้ โปรดละเว้นอีเมลนี้ รหัสผ่านของท่านจะไม่ถูกเปลี่ยนแปลง</p></div>`;
+  try { await sendMail(u.email, `รหัสยืนยัน getwebpak: ${code}`, html, text); }
+  catch (e) { await D().delete(k).catch(() => {}); throw e; }
+}
+async function otpCheck(u, purpose, code, now) {
+  const k = `otp/${u.id}`;
+  const r = await D().get(k, { type: "json" });
+  const fail = () => new HttpError(400, "รหัสยืนยันไม่ถูกต้องหรือหมดอายุ กรุณาขอรหัสใหม่");
+  if (!r || r.p !== purpose || r.exp < now) { if (r) await D().delete(k).catch(() => {}); throw fail(); }
+  if (r.tries >= 5) { await D().delete(k).catch(() => {}); throw fail(); }
+  if (!/^\d{6}$/.test(String(code || "")) || !safeEqual(otpHash(u.id, purpose, String(code)), r.h)) {
+    await D().setJSON(k, { ...r, tries: r.tries + 1 });
+    throw fail();
+  }
+  await D().delete(k).catch(() => {});
+}
+
 const pubUser = (u) => ({
   id: u.id, email: u.email, name: u.name, phone: u.phone || "", line: u.line || "", birth: u.birth || "",
   level: activeLevel(u), expiresAt: u.expiresAt || 0, planId: u.planId || "",
@@ -766,6 +808,39 @@ export default async (req, context) => {
           created = true;
         }
         return json({ token: memberToken(u), user: pubUser(u), created });
+      }
+
+      /* ลืมรหัสผ่าน: ขอรหัสทางอีเมล → ยืนยันรหัส + ตั้งรหัสใหม่ (ตอบเหมือนกันเสมอ ไม่บอกว่าอีเมลมีอยู่หรือไม่) */
+      if (m === "POST" && path === "/member/reset/request") {
+        await throttleCheck(ip, "rsreq", 5, HOUR);
+        const b = await readJson(req);
+        const email = normEmail(b.email);
+        await throttleHit(ip, "rsreq", HOUR);
+        if (!EMAIL_RE.test(email)) throw new HttpError(400, "รูปแบบอีเมลไม่ถูกต้อง");
+        const idx = await D().get(emailKey(email), { type: "json" });
+        const u = idx ? await D().get("u/" + idx.id, { type: "json" }) : null;
+        if (u && !u.banned && !u.email.endsWith(".invalid")) {
+          try { await otpIssue(u, "reset", now); }
+          catch (e) { if (!(e instanceof HttpError) || e.status === 400) throw e; }
+        }
+        return json({ ok: true });
+      }
+      if (m === "POST" && path === "/member/reset/confirm") {
+        await throttleCheck(ip, "rscf", 10, HOUR);
+        const b = await readJson(req);
+        const email = normEmail(b.email);
+        const next = String(b.newPassword || "");
+        if (next.length < 8) throw new HttpError(400, "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");
+        const idx = EMAIL_RE.test(email) ? await D().get(emailKey(email), { type: "json" }) : null;
+        const u = idx ? await D().get("u/" + idx.id, { type: "json" }) : null;
+        try {
+          if (!u || u.banned) throw new HttpError(400, "รหัสยืนยันไม่ถูกต้องหรือหมดอายุ กรุณาขอรหัสใหม่");
+          await otpCheck(u, "reset", b.code, now);
+        } catch (e) { await throttleHit(ip, "rscf", HOUR); throw e; }
+        u.salt = newSalt(); u.hash = scrypt(next, u.salt);
+        await D().setJSON("u/" + u.id, u);
+        await throttleClear(ip, "mlogin");
+        return json({ ok: true });
       }
 
       if (m === "POST" && path === "/member/login") {
@@ -1055,11 +1130,18 @@ export default async (req, context) => {
         }
       }
 
+      if (m === "POST" && path === "/member/password/code") {
+        if (u.email.endsWith(".invalid")) throw new HttpError(400, "บัญชีนี้ไม่มีอีเมล จึงส่งรหัสยืนยันไม่ได้");
+        await throttleCheck(ip, "pwcode", 6, HOUR); await throttleHit(ip, "pwcode", HOUR);
+        await otpIssue(u, "chg", now);
+        return json({ ok: true, to: u.email.replace(/^(.).*(@.*)$/, "$1***$2") });
+      }
       if (m === "POST" && path === "/member/password") {
         const b = await readJson(req);
         const next = String(b.newPassword || "");
-        if (next.length < 10) throw new HttpError(400, "รหัสผ่านแอดมินใหม่ต้องมีอย่างน้อย 10 ตัวอักษร");
-        if (!safeEqual(scrypt(String(b.oldPassword || ""), u.salt), u.hash)) throw new HttpError(400, "รหัสผ่านเดิมไม่ถูกต้อง");
+        if (next.length < 8) throw new HttpError(400, "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");
+        await throttleCheck(ip, "pwchg", 10, HOUR);
+        try { await otpCheck(u, "chg", b.code, now); } catch (e) { await throttleHit(ip, "pwchg", HOUR); throw e; }
         u.salt = newSalt(); u.hash = scrypt(next, u.salt);
         await D().setJSON("u/" + u.id, u);
         return json({ ok: true });
