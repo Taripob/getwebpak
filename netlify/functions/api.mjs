@@ -530,11 +530,13 @@ const quotaView = (u, S, q, now = Date.now()) => {
 const OTP_TTL = 3 * MIN;
 async function sendMail(to, subject, html, text) {
   if (typeof globalThis.__mailHook === "function") return globalThis.__mailHook({ to, subject, html, text });
-  const user = String(process.env.GMAIL_USER || ""), pass = String(process.env.GMAIL_APP_PASSWORD || "");
+  const host = String(process.env.SMTP_HOST || "");
+  const user = String(host ? process.env.SMTP_USER || "" : process.env.GMAIL_USER || ""), pass = String(host ? process.env.SMTP_PASS || "" : process.env.GMAIL_APP_PASSWORD || "");
   if (!user || !pass) throw new HttpError(400, "ยังไม่ได้ตั้งค่าการส่งอีเมล กรุณาติดต่อผู้ดูแล");
+  const from = String(process.env.MAIL_FROM || process.env.GMAIL_USER || user);
   const nm = await import("nodemailer");
-  const tr = (nm.default || nm).createTransport({ service: "gmail", auth: { user, pass } });
-  await tr.sendMail({ from: `"getwebpak" <${user}>`, to, subject, html, text });
+  const tr = (nm.default || nm).createTransport(host ? { host, port: Number(process.env.SMTP_PORT || 587), secure: Number(process.env.SMTP_PORT || 587) === 465, auth: { user, pass } } : { service: "gmail", auth: { user, pass } });
+  await tr.sendMail({ from: `"getwebpak" <${from}>`, to, subject, html, text });
 }
 const otpHash = (uid, purpose, code) => crypto.createHmac("sha256", secret()).update(`otp|${uid}|${purpose}|${code}`).digest("hex");
 async function otpIssue(u, purpose, now) {
