@@ -8,7 +8,7 @@ const DAY = 86400000;
 const HOUR = 3600000;
 const MIN = 60000;
 const LIMITS = { img: 3 * 1024 * 1024, slip: 2 * 1024 * 1024, pkg: 4 * 1024 * 1024 };
-const ADMIN_TTL = 12 * HOUR;
+const ADMIN_TTL = 4 * HOUR;
 const MEMBER_TTL = 30 * DAY;
 const MAX_IMAGES = 6;
 const MAX_PENDING = 5;
@@ -134,11 +134,49 @@ const bearer = (req) => {
   const h = req.headers.get("authorization") || "";
   return h.startsWith("Bearer ") ? h.slice(7) : "";
 };
-function requireAdmin(req) {
+async function requireAdmin(req) {
   const p = verifyToken(bearer(req));
   if (!p || p.r !== "a" || p.email !== adminEmail()) throw new HttpError(401, "หมดเวลาการเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่");
+  const sec = await getSec();
+  if ((p.ep || 0) !== (sec.epoch || 0)) throw new HttpError(401, "เซสชันนี้ถูกยกเลิกแล้ว กรุณาเข้าสู่ระบบใหม่");
   return p.email;
 }
+
+/* ---------- ความปลอดภัยแอดมิน: ล็อกรวม, 2FA (TOTP), ยกเลิกเซสชัน, บันทึกเหตุการณ์ ---------- */
+const getSec = async () => (await D().get("adminSec", { type: "json" })) || { epoch: 0, totp: null, pending: "", fails: [], lockUntil: 0, lastStep: 0 };
+const putSec = (sec) => D().setJSON("adminSec", sec);
+
+async function audit(action, detail, ip, now = Date.now()) {
+  try { await D().setJSON(`audit/${String(now).padStart(14, "0")}-${rid().slice(0, 6)}`, { t: now, a: action, d: String(detail || "").slice(0, 200), ip: String(ip || "") }); } catch { /* บันทึกไม่ได้ก็ไม่ขัดการทำงาน */ }
+}
+
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function b32enc(buf) {
+  let bits = 0, val = 0, out = "";
+  for (const byte of buf) { val = (val << 8) | byte; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } }
+  if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+  return out;
+}
+function b32dec(str) {
+  let bits = 0, val = 0; const out = [];
+  for (const ch of String(str).toUpperCase().replace(/[^A-Z2-7]/g, "")) { val = (val << 5) | B32.indexOf(ch); bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
+  return Buffer.from(out);
+}
+function totpAt(secretB32, step) {
+  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(step));
+  const h = crypto.createHmac("sha1", b32dec(secretB32)).update(msg).digest();
+  const o = h[h.length - 1] & 15;
+  return String(((h[o] & 127) << 24 | h[o + 1] << 16 | h[o + 2] << 8 | h[o + 3]) % 1000000).padStart(6, "0");
+}
+/* คืนเลข step ที่ตรง (ใช้กันรหัสเดิมถูกใช้ซ้ำ) หรือ 0 ถ้าไม่ตรง */
+function totpCheck(secretB32, code, now = Date.now()) {
+  const c = String(code || "").replace(/\s/g, "");
+  if (!/^\d{6}$/.test(c)) return 0;
+  const cur = Math.floor(now / 30000);
+  for (const d of [0, -1, 1]) if (safeEqual(totpAt(secretB32, cur + d), c)) return cur + d;
+  return 0;
+}
+const twoFaOn = (sec) => !!(sec.totp && sec.totp.secret) && process.env.ADMIN_DISABLE_2FA !== "1";
 
 const scrypt = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString("hex");
 const newSalt = () => crypto.randomBytes(16).toString("hex");
@@ -577,15 +615,38 @@ export default async (req, context) => {
     if (m === "POST" && path === "/login") {
       await throttleCheck(ip, "alogin", 5, 10 * MIN);
       const b = await readJson(req);
+      const sec = await getSec();
+      if (sec.lockUntil > now) {
+        throw new HttpError(429, `ระบบล็อกการเข้าสู่ระบบชั่วคราว กรุณารออีก ${Math.ceil((sec.lockUntil - now) / 60000)} นาที`);
+      }
+      const fail = async (why) => {
+        await throttleHit(ip, "alogin", 10 * MIN);
+        sec.fails = (sec.fails || []).filter((t) => now - t < 15 * MIN).concat(now);
+        if (sec.fails.length >= 6) { sec.lockUntil = now + 15 * MIN; sec.fails = []; await audit("login_locked", "ล็อก 15 นาที หลังกรอกผิดหลายครั้ง", ip, now); }
+        await putSec(sec);
+        await audit("login_fail", why, ip, now);
+        throw new HttpError(401, "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+      };
       const emailOk = normEmail(b.email) === adminEmail();
       const passOk = await verifyAdminPassword(String(b.password || ""));
-      if (!emailOk || !passOk) {
-        await throttleHit(ip, "alogin", 10 * MIN);
-        throw new HttpError(401, "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+      if (!emailOk || !passOk) await fail("อีเมลหรือรหัสผ่านผิด");
+      if (twoFaOn(sec)) {
+        if (!b.code) return json({ need2fa: true });
+        const step = totpCheck(sec.totp.secret, b.code, now);
+        if (!step || step <= (sec.lastStep || 0)) {
+          await throttleHit(ip, "alogin", 10 * MIN);
+          sec.fails = (sec.fails || []).filter((t) => now - t < 15 * MIN).concat(now);
+          if (sec.fails.length >= 6) { sec.lockUntil = now + 15 * MIN; sec.fails = []; }
+          await putSec(sec); await audit("login_fail", "รหัส 2FA ผิด", ip, now);
+          throw new HttpError(401, "รหัสยืนยัน 6 หลักไม่ถูกต้องหรือหมดอายุ");
+        }
+        sec.lastStep = step;
       }
+      sec.fails = []; sec.lockUntil = 0;
+      await putSec(sec);
       await throttleClear(ip, "alogin");
-      const email = adminEmail();
-      return json({ token: sign({ r: "a", email, exp: now + ADMIN_TTL }), email });
+      await audit("login_ok", twoFaOn(sec) ? "เข้าสู่ระบบ (ผ่าน 2FA)" : "เข้าสู่ระบบ", ip, now);
+      return json({ token: sign({ r: "a", email: adminEmail(), ep: sec.epoch || 0, exp: now + ADMIN_TTL }), email: adminEmail() });
     }
 
     /* ---------- สมาชิก ---------- */
@@ -884,7 +945,7 @@ export default async (req, context) => {
       if (m === "POST" && path === "/member/password") {
         const b = await readJson(req);
         const next = String(b.newPassword || "");
-        if (next.length < 8) throw new HttpError(400, "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร");
+        if (next.length < 10) throw new HttpError(400, "รหัสผ่านแอดมินใหม่ต้องมีอย่างน้อย 10 ตัวอักษร");
         if (!safeEqual(scrypt(String(b.oldPassword || ""), u.salt), u.hash)) throw new HttpError(400, "รหัสผ่านเดิมไม่ถูกต้อง");
         u.salt = newSalt(); u.hash = scrypt(next, u.salt);
         await D().setJSON("u/" + u.id, u);
@@ -894,7 +955,66 @@ export default async (req, context) => {
 
     /* ---------- แอดมิน (หลังร้าน) ---------- */
     if (path.startsWith("/admin/")) {
-      const email = requireAdmin(req);
+      const email = await requireAdmin(req);
+      const audited = (action, detail) => audit(action, detail, ip, now);
+      if (m !== "GET" && !/^\/admin\/(2fa|logout-all|password)/.test(path)) {
+        let det = path;
+        if ((req.headers.get("content-type") || "").includes("json")) {
+          try {
+            const bb = await req.clone().json();
+            det += " " + ["action", "id", "uid", "oid", "planId", "productId"].map((k) => (bb[k] ? k + "=" + String(bb[k]).slice(0, 40) : "")).filter(Boolean).join(" ");
+          } catch { /* ไม่ใช่ JSON */ }
+        }
+        await audited("admin", det);
+      }
+
+      /* --- ความปลอดภัยของแอดมิน --- */
+      if (m === "GET" && path === "/admin/security") {
+        const sec = await getSec();
+        const { blobs } = await D().list({ prefix: "audit/" });
+        const keys = blobs.map((x) => x.key).sort().reverse().slice(0, 60);
+        const log = (await getMany(D(), keys)).filter(Boolean);
+        return json({ twoFa: !!(sec.totp && sec.totp.secret), twoFaBypass: process.env.ADMIN_DISABLE_2FA === "1", locked: sec.lockUntil > now, log });
+      }
+
+      if (m === "POST" && path === "/admin/2fa/setup") {
+        const sec = await getSec();
+        if (sec.totp && sec.totp.secret) throw new HttpError(409, "เปิดใช้ 2FA อยู่แล้ว ต้องปิดก่อนจึงจะตั้งค่าใหม่ได้");
+        sec.pending = b32enc(crypto.randomBytes(20));
+        await putSec(sec);
+        const name = String((await loadSettings()).siteName || "getwebpak").replace(/[^\w .-]/g, "");
+        return json({ secret: sec.pending, uri: `otpauth://totp/${encodeURIComponent(name)}:${encodeURIComponent(email)}?secret=${sec.pending}&issuer=${encodeURIComponent(name)}&digits=6&period=30` });
+      }
+
+      if (m === "POST" && path === "/admin/2fa/enable") {
+        const b = await readJson(req);
+        const sec = await getSec();
+        if (!sec.pending) throw new HttpError(400, "กรุณากดเริ่มตั้งค่า 2FA ก่อน");
+        const step = totpCheck(sec.pending, b.code, now);
+        if (!step) throw new HttpError(400, "รหัส 6 หลักไม่ถูกต้อง ตรวจว่าเวลาในมือถือตรง แล้วลองใหม่");
+        sec.totp = { secret: sec.pending, at: now }; sec.pending = ""; sec.lastStep = step;
+        sec.epoch = (sec.epoch || 0) + 1;
+        await putSec(sec); await audited("2fa_on", "เปิดใช้ 2FA");
+        return json({ ok: true, token: sign({ r: "a", email, ep: sec.epoch, exp: now + ADMIN_TTL }) });
+      }
+
+      if (m === "POST" && path === "/admin/2fa/disable") {
+        const b = await readJson(req);
+        const sec = await getSec();
+        if (!(await verifyAdminPassword(String(b.password || "")))) throw new HttpError(400, "รหัสผ่านไม่ถูกต้อง");
+        const step = sec.totp ? totpCheck(sec.totp.secret, b.code, now) : 0;
+        if (!step || step <= (sec.lastStep || 0)) throw new HttpError(400, "รหัส 6 หลักไม่ถูกต้อง");
+        sec.totp = null; sec.pending = ""; sec.epoch = (sec.epoch || 0) + 1;
+        await putSec(sec); await audited("2fa_off", "ปิด 2FA");
+        return json({ ok: true, token: sign({ r: "a", email, ep: sec.epoch, exp: now + ADMIN_TTL }) });
+      }
+
+      if (m === "POST" && path === "/admin/logout-all") {
+        const sec = await getSec();
+        sec.epoch = (sec.epoch || 0) + 1;
+        await putSec(sec); await audited("logout_all", "ออกจากระบบทุกอุปกรณ์");
+        return json({ ok: true, token: sign({ r: "a", email, ep: sec.epoch, exp: now + ADMIN_TTL }) });
+      }
 
       if (m === "GET" && path === "/admin/data") {
         const [settings, plans, products] = await Promise.all([loadSettings(), loadPlans(), loadProducts()]);
@@ -1141,7 +1261,10 @@ export default async (req, context) => {
         if (!(await verifyAdminPassword(String(b.oldPassword || "")))) throw new HttpError(400, "รหัสผ่านเดิมไม่ถูกต้อง");
         const salt = newSalt();
         await D().setJSON("credential", { salt, hash: scrypt(next, salt) });
-        return json({ ok: true });
+        const sec = await getSec();
+        sec.epoch = (sec.epoch || 0) + 1;
+        await putSec(sec); await audited("password", "เปลี่ยนรหัสผ่านแอดมิน (ออกจากระบบทุกอุปกรณ์)");
+        return json({ ok: true, token: sign({ r: "a", email, ep: sec.epoch, exp: now + ADMIN_TTL }) });
       }
     }
 

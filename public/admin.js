@@ -4,7 +4,7 @@
   const root = $('#root');
   const A = (path, o = {}) => api(path, Object.assign({ auth: 'admin' }, o));
   const st = { tab: 'dash', data: null, orders: [], users: [], filter: 'pending', q: '', dash: null };
-  const TABS = [['dash', 'ภาพรวม'], ['orders', 'ออเดอร์'], ['users', 'สมาชิก'], ['products', 'เว็บที่ขาย'], ['market', 'ตลาดผู้ขาย'], ['plans', 'แพ็กเกจสมาชิก'], ['settings', 'ตั้งค่า'], ['account', 'บัญชี']];
+  const TABS = [['dash', 'ภาพรวม'], ['orders', 'ออเดอร์'], ['users', 'สมาชิก'], ['products', 'เว็บที่ขาย'], ['market', 'ตลาดผู้ขาย'], ['plans', 'แพ็กเกจสมาชิก'], ['settings', 'ตั้งค่า'], ['account', 'บัญชี'], ['security', 'ความปลอดภัย']];
   const OST = { pending: ['tag-warn', 'รอตรวจสอบ'], approved: ['tag-ok', 'อนุมัติแล้ว'], rejected: ['tag-bad', 'ไม่อนุมัติ'], cancelled: ['tag-mute', 'ยกเลิก'] };
 
   const modal = (html, cls) => {
@@ -36,7 +36,29 @@
       const f = e.target, err = $('.err', f), btn = $('button', f);
       err.textContent = ''; btn.disabled = true;
       try {
-        const r = await api('/login', { method: 'POST', json: Object.fromEntries(new FormData(f).entries()) });
+        const body = Object.fromEntries(new FormData(f).entries());
+        const r = await api('/login', { method: 'POST', json: body });
+        if (r.need2fa) { codeStep(body); return; }
+        U.setToken('admin', r.token);
+        start();
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+    });
+  }
+
+  function codeStep(body) {
+    root.innerHTML = `<form class="box login" id="codeF">
+      <h1 style="font-size:26px">ยืนยันตัวตน 2 ขั้นตอน</h1>
+      <p class="muted sm">เปิดแอป Authenticator (Google/Microsoft Authenticator, Authy) แล้วกรอกรหัส 6 หลักของเว็บนี้</p>
+      <label class="field">รหัส 6 หลัก<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\\d{6}" required autofocus style="letter-spacing:.4em;font-size:22px;text-align:center"></label>
+      <p class="err" role="alert"></p>
+      <div class="row"><button class="btn btn-primary grow" type="submit">ยืนยัน</button><button class="btn btn-ghost" type="button" id="codeBack">ย้อนกลับ</button></div></form>`;
+    $('#codeBack').addEventListener('click', loginView);
+    $('#codeF').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target, err = $('.err', f), btn = $('button[type=submit]', f);
+      err.textContent = ''; btn.disabled = true;
+      try {
+        const r = await api('/login', { method: 'POST', json: Object.assign({}, body, { code: f.code.value }) });
         U.setToken('admin', r.token);
         start();
       } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
@@ -54,7 +76,7 @@
     const pane = $('#pane');
     pane.innerHTML = '<p class="muted">กำลังโหลด…</p>';
     try {
-      await ({ dash: tDash, orders: tOrders, users: tUsers, products: tProducts, market: tMarket, plans: tPlans, settings: tSettings, account: tAccount })[st.tab](pane);
+      await ({ dash: tDash, orders: tOrders, users: tUsers, products: tProducts, market: tMarket, plans: tPlans, settings: tSettings, account: tAccount, security: tSecurity })[st.tab](pane);
     } catch (e) {
       if (e.status === 401) { loginView(); toast('หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่', true); return; }
       pane.innerHTML = `<p class="err">${esc(e.message)}</p>`;
@@ -380,12 +402,45 @@
   }
 
   /* ---------- บัญชี ---------- */
+  const AUD = { login_ok: ['tag-ok', 'เข้าสู่ระบบ'], login_fail: ['tag-bad', 'เข้าสู่ระบบไม่สำเร็จ'], login_locked: ['tag-bad', 'ล็อกการเข้าสู่ระบบ'], '2fa_on': ['tag-ok', 'เปิด 2FA'], '2fa_off': ['tag-warn', 'ปิด 2FA'], logout_all: ['tag-warn', 'ออกทุกอุปกรณ์'], password: ['tag-warn', 'เปลี่ยนรหัสผ่าน'], admin: ['', 'การจัดการ'] };
+  async function tSecurity(pane) {
+    const d = await A('/admin/security');
+    pane.innerHTML = `<div class="box"><h2>ยืนยันตัวตน 2 ขั้นตอน (2FA)</h2>
+        <p>สถานะ: <span class="tag ${d.twoFa ? 'tag-ok' : 'tag-warn'}">${d.twoFa ? 'เปิดอยู่' : 'ยังไม่เปิด'}</span>${d.twoFaBypass ? ' <span class="tag tag-bad">ถูกปิดชั่วคราวด้วย ADMIN_DISABLE_2FA</span>' : ''}</p>
+        <p class="muted sm">เมื่อเปิด ต่อให้มีคนรู้รหัสผ่านก็เข้าหลังร้านไม่ได้ ถ้าไม่มีรหัส 6 หลักจากมือถือของคุณ แนะนำให้เปิดทันที</p>
+        <div id="tfa"></div>
+        <div class="row">${d.twoFa ? '<button class="btn btn-danger btn-sm" type="button" id="tfaOff">ปิด 2FA</button>' : '<button class="btn btn-primary btn-sm" type="button" id="tfaOn">เริ่มตั้งค่า 2FA</button>'}
+        <button class="btn btn-ghost btn-sm" type="button" id="outAll">ออกจากระบบทุกอุปกรณ์</button></div>
+        <p class="hint">ถ้าทำมือถือหาย: ใน Netlify เพิ่มตัวแปร ADMIN_DISABLE_2FA = 1 แล้ว Deploy ใหม่ เพื่อเข้าหลังร้านแล้วตั้ง 2FA ใหม่ จากนั้นลบตัวแปรนี้ออก</p></div>
+      <div class="box" style="margin-top:20px"><h2>บันทึกเหตุการณ์ล่าสุด</h2>
+        ${d.log.length ? `<div class="list">${d.log.map((x) => { const [c, n] = AUD[x.a] || ['', x.a]; return `<div class="li"><div class="grow"><div class="t"><span class="tag ${c}">${esc(n)}</span> ${esc(x.d)}</div><div class="s">${esc(fmtDT(x.t))} • IP ${esc(x.ip)}</div></div></div>`; }).join('')}</div>` : '<div class="empty">ยังไม่มีบันทึก</div>'}
+        <p class="hint">ถ้าเห็น "เข้าสู่ระบบไม่สำเร็จ" จาก IP ที่ไม่ใช่ของคุณซ้ำ ๆ ให้เปลี่ยนรหัสผ่านและเปิด 2FA</p></div>`;
+    const swap = (r) => { if (r.token) U.setToken('admin', r.token); };
+    const on = $('#tfaOn', pane);
+    if (on) on.addEventListener('click', () => busy(on, async () => {
+      const r = await A('/admin/2fa/setup', { method: 'POST', json: {} });
+      let qr = ''; try { qr = PromptPay.svg(r.uri); } catch (e) { qr = ''; }
+      $('#tfa', pane).innerHTML = `<div class="stack" style="max-width:360px;margin:12px 0">${qr ? `<div class="qr">${qr}</div>` : ''}
+        <p class="sm">1) สแกน QR ด้วยแอป Authenticator หรือพิมพ์รหัสนี้เอง:<br><b class="sel wb">${esc(r.secret)}</b></p>
+        <label class="field">2) กรอกรหัส 6 หลักที่แอปแสดง<input id="tfaCode" inputmode="numeric" maxlength="6" style="letter-spacing:.3em;text-align:center"></label>
+        <button class="btn btn-primary" type="button" id="tfaGo">ยืนยันและเปิดใช้</button></div>`;
+      $('#tfaGo', pane).addEventListener('click', function () { busy(this, async () => { swap(await A('/admin/2fa/enable', { method: 'POST', json: { code: $('#tfaCode', pane).value } })); toast('เปิด 2FA แล้ว'); render(); }); });
+    }));
+    const off = $('#tfaOff', pane);
+    if (off) off.addEventListener('click', () => {
+      $('#tfa', pane).innerHTML = `<div class="stack" style="max-width:360px;margin:12px 0"><label class="field">รหัสผ่านแอดมิน<input type="password" id="offPw" autocomplete="current-password"></label>
+        <label class="field">รหัส 6 หลักปัจจุบัน<input id="offCode" inputmode="numeric" maxlength="6"></label><button class="btn btn-danger" type="button" id="offGo">ยืนยันปิด 2FA</button></div>`;
+      $('#offGo', pane).addEventListener('click', function () { busy(this, async () => { swap(await A('/admin/2fa/disable', { method: 'POST', json: { password: $('#offPw', pane).value, code: $('#offCode', pane).value } })); toast('ปิด 2FA แล้ว'); render(); }); });
+    });
+    $('#outAll', pane).addEventListener('click', function () { if (confirm('ออกจากระบบทุกอุปกรณ์ (รวมถึงเครื่องอื่นที่เปิดหลังร้านอยู่)? เครื่องนี้จะยังอยู่ในระบบ')) busy(this, async () => { swap(await A('/admin/logout-all', { method: 'POST', json: {} })); toast('ออกจากระบบทุกอุปกรณ์แล้ว'); render(); }); });
+  }
+
   async function tAccount(pane) {
     st.data = await A('/admin/data');
     pane.innerHTML = `<form id="aF" class="box" style="max-width:480px"><h2>เปลี่ยนรหัสผ่านแอดมิน</h2>
       <p class="muted sm">อีเมลแอดมิน: ${esc(st.data.email)} — ควรเปลี่ยนรหัสผ่านเริ่มต้นทันที</p>
       <label class="field">รหัสผ่านเดิม<input type="password" name="oldPassword" autocomplete="current-password" required></label>
-      <label class="field">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)<input type="password" name="newPassword" autocomplete="new-password" minlength="8" required></label>
+      <label class="field">รหัสผ่านใหม่ (อย่างน้อย 10 ตัว ควรยาวและไม่ซ้ำกับที่อื่น)<input type="password" name="newPassword" autocomplete="new-password" minlength="10" required></label>
       <p class="err" role="alert"></p><button class="btn btn-primary" type="submit">เปลี่ยนรหัสผ่าน</button></form>`;
   }
 
@@ -446,7 +501,7 @@
     } else if (f.id === 'aF') {
       e.preventDefault();
       const err = $('.err', f); err.textContent = '';
-      try { await A('/admin/password', { method: 'POST', json: Object.fromEntries(new FormData(f).entries()) }); f.reset(); toast('เปลี่ยนรหัสผ่านแล้ว'); }
+      try { const r = await A('/admin/password', { method: 'POST', json: Object.fromEntries(new FormData(f).entries()) }); if (r.token) U.setToken('admin', r.token); f.reset(); toast('เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นถูกออกจากระบบ'); }
       catch (ex) { err.textContent = ex.message; }
     }
   });
