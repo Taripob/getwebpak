@@ -170,7 +170,7 @@
     const { plans, products } = st.data;
     const ownedNames = u.owned.map((pid) => { const p = products.find((x) => x.id === pid); return p ? { id: pid, t: p.title } : { id: pid, t: '(รายการที่ลบแล้ว)' }; });
     const b = modal(`<h3 class="mh">${esc(u.name)}</h3>
-      <dl class="kv"><dt>อีเมล</dt><dd class="sel">${esc(u.email)}</dd><dt>โทร</dt><dd>${esc(u.phone || '-')}</dd><dt>LINE</dt><dd>${esc(u.line || '-')}</dd><dt>วันเกิด</dt><dd>${esc(u.birth ? fmtDate(new Date(u.birth + 'T00:00:00').getTime()) : '-')}</dd><dt>สมัครเมื่อ</dt><dd>${esc(fmtDate(u.createdAt))}</dd>
+      <dl class="kv"><dt>อีเมล</dt><dd class="sel">${esc(u.email)}</dd><dt>โทร</dt><dd>${esc(u.phone || '-')}</dd><dt>LINE</dt><dd>${esc(u.line || '-')}</dd><dt>วันเกิด</dt><dd>${esc(u.birth ? fmtDate(new Date(u.birth + 'T00:00:00').getTime()) : '-')}</dd><dt>สมัครเมื่อ</dt><dd>${esc(fmtDate(u.createdAt))}</dd><dt>ยอมรับข้อกำหนด</dt><dd>${u.consentV ? esc(u.consentV) + ' • ' + esc(fmtDT(u.consentAt)) + (u.mkt ? ' • รับข่าวสาร' : ' • ไม่รับข่าวสาร') : 'ยังไม่ยอมรับ'}</dd>
       <dt>สถานะ</dt><dd>${u.level === 2 ? 'VIP' : u.level === 1 ? 'สมาชิก' : 'ทั่วไป'}${u.level ? ' • ' + (u.expiresAt ? 'ถึง ' + fmtDate(u.expiresAt) : 'ตลอดชีพ') : ''}</dd></dl>
       <div class="sep"></div><h4>เปิดสิทธิ์สมาชิกให้</h4>
       <div class="row" style="margin:8px 0 14px"><select class="inp grow" id="gPlan">${plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (฿${money(p.price)})</option>`).join('')}</select>
@@ -358,6 +358,7 @@
       ${row('heroTitle', 'หัวข้อใหญ่หน้าแรก')}${row('heroSub', 'คำอธิบายใต้หัวข้อ')}
       <div class="two">${row('phone', 'เบอร์โทร')}${row('email', 'อีเมลติดต่อ')}</div>
       ${row('lineId', 'LINE ID (ขึ้นต้นด้วย @)')}
+      <div class="two">${row('legalName', 'ชื่อผู้ให้บริการตามกฎหมาย (ชื่อ-สกุล/ชื่อบริษัท) ใช้ในข้อกำหนด/PDPA')}${row('legalAddress', 'ที่อยู่ผู้ให้บริการ (แสดงในข้อกำหนด/PDPA)')}</div>
       <div class="sep"></div><h2>บัญชีรับเงิน</h2>
       ${row('promptpayId', 'เลขพร้อมเพย์ (เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/เลขนิติบุคคล 13 หลัก)', 'inputmode="numeric"')}
       <div class="two">${row('accountName', 'ชื่อบัญชี (แสดงให้ผู้โอนตรวจสอบ)')}${row('bankInfo', 'บัญชีธนาคารสำรอง (ถ้ามี)')}</div>

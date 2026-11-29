@@ -68,6 +68,11 @@
       ${me.quota ? `<section class="panel"><h2>${esc(T('q.t'))}</h2><p>${esc(T('q.buy', { u: me.quota.buys.used, l: me.quota.buys.limit === null ? T('q.unl') : me.quota.buys.limit }))}</p>
         <p>${esc(T('q.post', { u: me.quota.posts.used, l: me.quota.posts.limit === null ? T('q.unl') : me.quota.posts.limit }))}</p>
         <a class="btn btn-soft btn-sm" style="margin-top:10px" href="/sell">${esc(T('q.sell'))}</a></section>` : ''}
+      <section class="panel" id="cns"><h2>ข้อตกลงและความเป็นส่วนตัว</h2>
+        <p class="sm muted">ยอมรับข้อกำหนดเวอร์ชัน ${esc(u.consentV || '-')} เมื่อ ${esc(U.fmtDT(u.consentAt))}</p>
+        <label class="lgm"><input type="checkbox" id="mktCk" ${u.mkt ? 'checked' : ''}> <span>รับข่าวสาร โปรโมชัน และข้อเสนอพิเศษ รวมถึงข้อเสนอวันเกิด (เปลี่ยนได้ทุกเมื่อ)</span></label>
+        <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" type="button" data-legal="terms">ข้อกำหนดการใช้งาน</button><button class="btn btn-ghost btn-sm" type="button" data-legal="privacy">นโยบายความเป็นส่วนตัว</button></div>
+        <p class="hint">ขอเข้าถึง แก้ไข ลบข้อมูล หรือใช้สิทธิ์อื่นตาม PDPA ได้ที่ช่องทางติดต่อของเว็บ</p></section>
       <section class="panel" id="dl"><h2>${esc(T('m.dl'))}</h2>
         ${me.downloads.length ? `<div class="list">${me.downloads.map(dlRow).join('')}</div>` : `<div class="empty">${esc(T('m.nodl'))}</div>`}
         <details style="margin-top:16px"><summary class="sm" style="cursor:pointer;font-weight:600">${esc(T('m.gt'))}</summary>
@@ -128,6 +133,12 @@
     } catch (e) { toast(e.message, true); }
     btn.disabled = false; btn.textContent = old;
   }
+
+  document.addEventListener('change', async (e) => {
+    if (e.target.id !== 'mktCk') return;
+    try { await api('/member/consent', { method: 'POST', auth: 'member', json: { mkt: e.target.checked } }); toast('บันทึกแล้ว'); }
+    catch (ex) { e.target.checked = !e.target.checked; toast(ex.message, true); }
+  });
 
   document.addEventListener('click', async (e) => {
     const dl = e.target.closest('[data-dl]');

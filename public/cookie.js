@@ -23,6 +23,7 @@
       <button class="link-btn pv-l" type="button" data-privacy>${esc(T('ck.pv'))}</button>`;
   }
   function policy() {
+    if (window.Legal) { Legal.view('privacy'); return; }
     let m = document.getElementById('pvM');
     if (m) m.remove();
     m = document.createElement('div');

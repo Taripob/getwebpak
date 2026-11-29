@@ -40,7 +40,10 @@ const DEFAULT_SETTINGS = {
   popupImg: "",
   popupBtn: "เข้าชมเว็บ",
   popupLink: "#works",
+  legalName: "",
+  legalAddress: "",
 };
+const TERMS_VERSION = "2026-11-29";
 const LANGS = ["th", "en", "zh", "zh-TW", "zh-HK", "ko", "ja", "lo", "vi", "my", "ms", "en-SG", "de", "pl"];
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
 
@@ -526,6 +529,7 @@ const pubUser = (u) => ({
   id: u.id, email: u.email, name: u.name, phone: u.phone || "", line: u.line || "", birth: u.birth || "",
   level: activeLevel(u), expiresAt: u.expiresAt || 0, planId: u.planId || "",
   owned: u.owned || [], banned: !!u.banned, createdAt: u.createdAt || 0,
+  consentOk: !!(u.consent && u.consent.v === TERMS_VERSION), consentV: (u.consent && u.consent.v) || "", consentAt: (u.consent && u.consent.at) || 0, mkt: !!(u.consent && u.consent.mkt),
   seller: u.seller ? { on: !!u.seller.on, pp: u.seller.pp || "", accName: u.seller.accName || "", locked: !!u.seller.locked, lockReason: u.seller.lockReason || "" } : { on: false, pp: "", accName: "", locked: false, lockReason: "" },
 });
 
@@ -660,10 +664,12 @@ export default async (req, context) => {
         if (!name) throw new HttpError(400, "กรุณากรอกชื่อ");
         if (!EMAIL_RE.test(email) || email.length > 120) throw new HttpError(400, "รูปแบบอีเมลไม่ถูกต้อง");
         if (password.length < 8) throw new HttpError(400, "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร");
+        if (b.acceptTerms !== true && b.acceptTerms !== "1" && b.acceptTerms !== "on") throw new HttpError(400, "กรุณาอ่านและกดยอมรับข้อกำหนดและนโยบายความเป็นส่วนตัวก่อนสมัคร");
         if (await D().get(emailKey(email), { type: "json" })) throw new HttpError(409, "อีเมลนี้มีบัญชีอยู่แล้ว กรุณาเข้าสู่ระบบ");
         const id = crypto.randomUUID();
         const salt = newSalt();
         const u = {
+          consent: { v: TERMS_VERSION, at: now, ip, mkt: b.mkt === true || b.mkt === "1" || b.mkt === "on" },
           id, email, name, phone: clean(b.phone, 20), line: clean(b.line, 40), birth: parseBirth(b.birth),
           salt, hash: scrypt(password, salt), createdAt: now, level: 0, expiresAt: 0, planId: "", owned: [], banned: false,
         };
@@ -728,6 +734,24 @@ export default async (req, context) => {
       }
 
       const u = await memberAuth(req);
+
+      /* บันทึกการยอมรับข้อกำหนด/นโยบาย (PDPA) พร้อมการเลือกรับข่าวสารแยกต่างหาก */
+      if (m === "POST" && path === "/member/consent") {
+        const b = await readJson(req);
+        const yes = (x) => x === true || x === "1" || x === "on";
+        const mkt = yes(b.mkt);
+        if (yes(b.accept)) {
+          u.consent = { v: TERMS_VERSION, at: now, ip, mkt };
+        } else if (u.consent && u.consent.v === TERMS_VERSION) {
+          u.consent = { ...u.consent, mkt, mktAt: now };
+        } else throw new HttpError(400, "กรุณายอมรับข้อกำหนดและนโยบายก่อน");
+        await D().setJSON("u/" + u.id, u);
+        return json({ ok: true, user: pubUser(u) });
+      }
+
+      if (!(u.consent && u.consent.v === TERMS_VERSION) && !(m === "GET" && path === "/member/me") && path !== "/member/profile") {
+        throw new HttpError(403, "กรุณายอมรับข้อกำหนดและนโยบายความเป็นส่วนตัวฉบับล่าสุดก่อนใช้งานต่อ");
+      }
 
       if (m === "GET" && path === "/member/me") {
         const [orders, products, S, qd] = await Promise.all([ordersOf(u.id), loadProducts(), loadSettings(), getQuota(u.id, now)]);

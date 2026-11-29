@@ -13,7 +13,22 @@
     if (cache && !force) return cache;
     try { cache = await api('/member/me', { auth: 'member' }); }
     catch (e) { cache = null; }
+    if (cache && cache.user && !cache.user.consentOk) gate();
     return cache;
+  }
+
+  /* ผู้ใช้ที่ยังไม่ยอมรับข้อกำหนดฉบับล่าสุด (สมัครด้วย Google / ข้อกำหนดอัปเดต) */
+  let gating = false;
+  async function gate() {
+    if (gating || !window.Legal) return;
+    gating = true;
+    try {
+      const r = await Legal.accept({ intro: 'ข้อกำหนดและนโยบายความเป็นส่วนตัวมีการอัปเดต กรุณาอ่านให้ครบและยอมรับก่อนใช้งานต่อ', declineLabel: 'ไม่ยอมรับ (ออกจากระบบ)' });
+      if (r.accepted) {
+        try { await api('/member/consent', { method: 'POST', auth: 'member', json: { accept: true, mkt: r.mkt } }); cache = null; emit(); toast('บันทึกการยอมรับแล้ว'); }
+        catch (ex) { toast(ex.message, true); }
+      } else { logout(); }
+    } finally { gating = false; }
   }
 
   /* ---------- เข้าสู่ระบบ / สร้างบัญชี ---------- */
@@ -48,6 +63,7 @@
             <label class="field"><span data-i18n="a.ph"></span><input name="phone" inputmode="tel" maxlength="20" autocomplete="tel"></label>
             <label class="field"><span data-i18n="a.ln"></span><input name="line" maxlength="40"></label>
           </div>
+          <div class="rgc"><div class="st"><span id="rgSt">ยังไม่ได้ยอมรับข้อกำหนดและนโยบายความเป็นส่วนตัว</span><button class="btn btn-soft btn-sm" type="button" id="rgRead">อ่านและยอมรับ</button></div></div>
           <p class="err" role="alert"></p>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="a.cr"></button>
           <p class="hint center" data-i18n="a.fr"></p>
@@ -73,9 +89,10 @@
       btn.disabled = true;
       try {
         const body = Object.fromEntries(new FormData(form).entries());
+        if (form.id === 'regF' && rg) { body.acceptTerms = true; body.mkt = !!rg.mkt; }
         const r = await api(path, { method: 'POST', json: body });
         U.setToken('member', r.token);
-        form.reset();
+        form.reset(); rg = null; rgDraw();
         cache = null;
         closeM(m);
         emit();
@@ -84,6 +101,17 @@
       } catch (ex) { err.textContent = ex.message; }
       btn.disabled = false;
     });
+    let rg = null;
+    const rgSt = m.querySelector('#rgSt'), rgBtn = m.querySelector('#rgRead');
+    const rgDraw = () => { rgSt.innerHTML = rg ? '<span class="ok">✓ ยอมรับข้อกำหนดและนโยบายแล้ว</span>' : 'ยังไม่ได้ยอมรับข้อกำหนดและนโยบายความเป็นส่วนตัว'; rgBtn.textContent = rg ? 'อ่านอีกครั้ง' : 'อ่านและยอมรับ'; };
+    rgBtn.addEventListener('click', async () => {
+      if (!window.Legal) return;
+      const r = await Legal.accept({ declineLabel: 'ปิด' });
+      rg = r.accepted ? { mkt: r.mkt } : null; rgDraw();
+    });
+    m.querySelector('#regF').addEventListener('submit', (e) => {
+      if (!rg) { e.preventDefault(); e.stopImmediatePropagation(); m.querySelector('#regF .err').textContent = 'กรุณากด "อ่านและยอมรับ" แล้วเลื่อนอ่านข้อกำหนดให้สุดก่อนสมัคร'; }
+    }, true);
     submit(m.querySelector('#loginF'), '/member/login');
     submit(m.querySelector('#regF'), '/member/register');
     initGoogle(m, settle);
