@@ -544,3 +544,29 @@ html[lang="lo"] body{line-height:1.8}
 
 .btn-line{background:#06c755;color:#fff;border:0;margin-top:10px}.btn-line:hover{filter:brightness(.95)}
 #gBox[data-hide="1"]{display:none!important}
+
+/* แก้ส่วนหัวมือถือทับกัน: ย่อชื่อสมาชิก ซ่อนป้ายสถานะ และให้โลโก้หดแทนการซ้อนทับ */
+.nav-in>*{min-width:0}
+.nav-in .brand{flex:0 1 auto;overflow:hidden}
+.nav-in .burger,.nav-in .nav-r,.nav-in .lang{flex:none}
+@media(max-width:520px){
+  .wrap{padding-left:14px;padding-right:14px}
+  .nav-in{gap:8px}
+  .burger{width:42px;height:42px}.burger span{top:19px}
+  .nav-r{gap:6px}
+  .lang select{width:40px;max-width:40px;height:40px}
+  .lang-ic{left:11px}
+  .usr{max-width:112px;min-height:40px;padding:5px 12px;gap:0}
+  .usr-s{display:none}
+  .nav-r .btn-sm{min-height:40px;padding:8px 12px}
+  .brand>.lg{width:34px}.lg-g{width:28px}.lg-n{font-size:17px}
+}
+@media(max-width:370px){.lg-c{display:none}.usr{max-width:88px}}
+
+.usr-i{display:none}
+@media(max-width:430px){
+  .usr{width:40px;max-width:40px;min-height:40px;padding:0;justify-content:center;background:var(--brand);border-color:var(--brand);color:#fff}
+  .usr.vip{background:var(--ink);border-color:var(--ink)}
+  .usr .usr-n,.usr .usr-s{display:none}
+  .usr-i{display:block;font:700 16px/1 var(--f-head)}
+}

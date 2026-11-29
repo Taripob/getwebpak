@@ -165,3 +165,6 @@ function doPost(e) {
 3. Deploy → New deployment → ประเภท Web app → Execute as: **Me** → Who has access: **Anyone** → Deploy → อนุญาตสิทธิ์ส่งอีเมลเมื่อ Google ถาม → คัดลอก Web app URL
 4. Netlify env: `MAIL_WEBHOOK_URL` = URL นั้น, `MAIL_WEBHOOK_SECRET` = รหัสลับเดียวกับในสคริปต์ แล้ว Deploy ใหม่
 - ถ้าตั้ง `MAIL_WEBHOOK_URL` ระบบจะใช้ทางนี้ก่อน SMTP และ Gmail; โควตาประมาณ 100 ฉบับ/วัน
+
+## 17. งานที่ทำค้างไว้ (branch `pending-ui`)
+ยังไม่ merge เข้า main เพื่อไม่ให้กินเครดิต Netlify: ลายน้ำเป็นคำว่า Getwebpak (โปร่งแสง ปรับสีตามโหมดมืด/สว่าง ขึ้นทันทีเมื่อล็อกอิน) และแก้ส่วนหัวบนมือถือไม่ให้ทับกัน (ชื่อสมาชิกเป็นวงกลมตัวอักษรแรกบนจอแคบ) เมื่อเครดิตรีเซ็ต: `git checkout main && git merge pending-ui && git push` (รวมกับงานอื่นแล้ว push ครั้งเดียว)

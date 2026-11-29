@@ -213,13 +213,14 @@
   /* ---------- เมนูบน: ชื่อและสถานะลูกค้ามุมขวา ---------- */
   function renderNav() {
     const a = $('#navAcc');
+    U.watermark(st.me ? 'on' : '');
     if (st.me) {
       const u = st.me.user;
       a.className = 'usr' + (u.level === 2 ? ' vip' : '');
       a.href = '/member';
       a.removeAttribute('data-auth');
       a.removeAttribute('data-i18n');
-      a.innerHTML = `<span class="usr-n">${esc(u.name)}</span><span class="usr-s">${esc(T('s.' + u.level))}</span>`;
+      a.innerHTML = `<span class="usr-i" aria-hidden="true">${esc((String(u.name).trim().replace(/^[เแโใไ]+/, "").charAt(0) || "?").toUpperCase())}</span><span class="usr-n">${esc(u.name)}</span><span class="usr-s">${esc(T('s.' + u.level))}</span>`;
       a.title = statusLine(u);
     } else {
       a.className = 'btn btn-soft btn-sm';

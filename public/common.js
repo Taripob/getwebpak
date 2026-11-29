@@ -86,13 +86,26 @@
     });
   }
 
-  /* ---------- ลายน้ำ (ใส่อีเมลสมาชิก ใช้ตามรอยได้) ---------- */
+  /* ---------- ลายน้ำ (ตัวอักษรแบรนด์ Getwebpak โปร่งแสง ปรับสีตามโหมดกลางวัน/กลางคืน) ---------- */
+  let wmOn = false;
+  function drawWm() {
+    const el = $('#wm');
+    if (!el) return;
+    if (!wmOn) { el.style.backgroundImage = 'none'; return; }
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const fill = dark ? '#FFFFFF' : '#1F3FA8';
+    const op = dark ? '0.07' : '0.085';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><text x="150" y="100" text-anchor="middle" transform="rotate(-24 150 95)" font-family="Bai Jamjuree,Arial,sans-serif" font-weight="700" font-size="22" letter-spacing="1.5" fill="${fill}" fill-opacity="${op}">Getwebpak</text></svg>`;
+    el.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+  }
   function watermark(text) {
     let el = $('#wm');
-    if (!el) { el = document.createElement('div'); el.id = 'wm'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
-    if (!text) { el.style.backgroundImage = 'none'; return; }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="200"><text x="20" y="120" transform="rotate(-20 170 100)" font-family="sans-serif" font-size="15" fill="#0E1B2E" fill-opacity="0.07">${esc(text)}</text></svg>`;
-    el.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+    if (!el) {
+      el = document.createElement('div'); el.id = 'wm'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el);
+      new MutationObserver(drawWm).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    wmOn = !!text;
+    drawWm();
   }
 
   /* ---------- LINE ---------- */
