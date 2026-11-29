@@ -359,7 +359,7 @@ html[lang="lo"] body{line-height:1.8}
 
 /* ---------- โลโก้เคลื่อนไหว ---------- */
 .brand{gap:8px}
-.lg{position:relative;display:inline-block;width:40px;height:34px;flex:none}
+.brand>.lg{position:relative;display:inline-block;width:40px;height:34px;flex:none}
 .lg-g{position:absolute;left:0;bottom:0;width:34px;height:auto;animation:lgIn .8s cubic-bezier(.2,.9,.3,1.2) both,lgFloat 5s ease-in-out 1s infinite}
 .lg-s{position:absolute;display:block;background:#1E8CFF;border-radius:2px;opacity:0;animation:lgSq 3.2s ease-in-out infinite}
 .lg-s.s1{width:6px;height:6px;right:5px;top:0;animation-delay:.9s}
@@ -408,7 +408,7 @@ html[lang="lo"] body{line-height:1.8}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.55}
 .chk input{margin-top:5px;width:18px;height:18px;flex:none}
 .lg-w{flex:none}.lg-n{white-space:nowrap}
-@media (max-width:480px){.brand{gap:6px}.lang select{max-width:78px;padding-left:30px;padding-right:20px;text-overflow:ellipsis}.nav-r .btn-sm{padding:8px 12px;min-height:40px;white-space:nowrap}.lg{width:36px}.lg-g{width:30px}.lg-n{font-size:18px}.lg-c{font-size:6px;letter-spacing:.14em}}
+@media (max-width:480px){.brand{gap:6px}.lang select{max-width:78px;padding-left:30px;padding-right:20px;text-overflow:ellipsis}.nav-r .btn-sm{padding:8px 12px;min-height:40px;white-space:nowrap}.brand>.lg{width:36px}.lg-g{width:30px}.lg-n{font-size:18px}.lg-c{font-size:6px;letter-spacing:.14em}}
 
 /* ---------- โหมดกลางคืน ---------- */
 :root[data-theme=dark]{--bg:#0B1220;--surface:#131C2F;--ink:#E7EDF9;--muted:#9AA9C3;--line:#25324B;--brand:#4F7DFF;--brand-d:#9DBBFF;--brand-soft:#1A2851;--pop:#FF7B94;--pop-soft:#3B1824;
@@ -473,3 +473,7 @@ html[lang="lo"] body{line-height:1.8}
 
 .lang select option{color:#0E1B2E;background:#fff}
 @media (max-width:520px){.nav-r{gap:6px}.lang select{width:42px;max-width:42px;padding:0;color:transparent;text-overflow:clip}.lang-ic{left:12px}}
+.sheet.pvc{max-width:720px;padding:30px 28px}
+.sheet.pvc h2{padding-right:40px}
+@media (max-width:640px){.sheet.pvc{padding:22px 18px calc(24px + env(safe-area-inset-bottom))}}
+.ck{z-index:90}
