@@ -23,11 +23,35 @@
     Shield.set(s.shield !== 'off');
   }
 
-  function renderPreview() {
-    const imgs = st.products.flatMap((p) => p.images).slice(0, 6);
-    if (!imgs.length) return;
-    $('#pvTrack').innerHTML = imgs.concat(imgs).map((u) => `<img src="${esc(u)}" alt="" draggable="false">`).join('');
-    $('#pvTrack').style.animationDuration = imgs.length * 9 + 's';
+  /* ข้อความต้อนรับลายเส้น: วาดเส้นขอบทีละตัวอักษร แล้วเติมสี */
+  function renderHi() {
+    const svg = $('#heroHi');
+    if (!svg) return;
+    const text = svg.querySelector('text');
+    const str = T('hi.w');
+    svg.setAttribute('aria-label', str);
+    const seg = window.Intl && Intl.Segmenter
+      ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(str), (x) => x.segment)
+      : Array.from(str);
+    text.innerHTML = seg.map((g, i) => (g.trim() === ''
+      ? '<tspan>\u00a0</tspan>'
+      : `<tspan style="animation-delay:${(i * 0.13).toFixed(2)}s,${(i * 0.13 + 1).toFixed(2)}s">${esc(g)}</tspan>`)).join('');
+    svg.classList.toggle('still', !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches));
+    svg.setAttribute('viewBox', '0 0 600 110');
+    try {
+      const bb = text.getBBox();
+      const w = Math.max(300, bb.width + 40);
+      svg.setAttribute('viewBox', `${300 - w / 2} 0 ${w} 110`);
+    } catch (e) { /* ใช้ค่าเริ่มต้น */ }
+  }
+
+  /* ---------- เมนูป๊อปอัพด้านซ้าย ---------- */
+  function drawer(open) {
+    $('#navLinks').classList.toggle('open', open);
+    $('#drawerBg').classList.toggle('open', open);
+    $('#burger').setAttribute('aria-expanded', open);
+    document.body.classList.toggle('lock', open);
+    if (open) setTimeout(() => { const a = $('#navLinks a'); if (a) a.focus(); }, 60); else if (document.activeElement && $('#navLinks').contains(document.activeElement)) $('#burger').focus();
   }
 
   /* ---------- คำทักทาย ---------- */
@@ -245,14 +269,11 @@
     if (chip) { st.cat = chip.dataset.cat; renderChips(); renderGrid(); return; }
     const c = e.target.closest('.card');
     if (c) { openProduct(c.dataset.id); return; }
-    if (e.target.closest('#burger')) {
-      const open = $('#navLinks').classList.toggle('open');
-      $('#burger').setAttribute('aria-expanded', open);
-      return;
-    }
-    if (e.target.closest('#navLinks a')) $('#navLinks').classList.remove('open');
+    if (e.target.closest('#burger')) { drawer(true); return; }
+    if (e.target.closest('#drawerX') || e.target.closest('#drawerBg') || e.target.closest('#navLinks a')) drawer(false);
   });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('#navLinks').classList.contains('open')) drawer(false);
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('card')) {
       e.preventDefault();
       openProduct(e.target.dataset.id);
@@ -265,7 +286,7 @@
   });
   document.addEventListener('input', (e) => { if (e.target.id === 'q') { st.q = e.target.value; renderGrid(); } });
   document.addEventListener('shop:change', refreshMe);
-  document.addEventListener('lang:change', () => { if (st.settings.siteName) renderAll(); });
+  document.addEventListener('lang:change', () => { renderHi(); if (st.settings.siteName) renderAll(); });
 
   /* ---------- เริ่มทำงาน ---------- */
   (async () => {
@@ -279,7 +300,8 @@
       return;
     }
     I18n.useDefault(st.settings.defaultLang);
-    renderPreview();
+    renderHi();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderHi);
     st.me = await Shop.getMe();
     renderAll();
   })();
