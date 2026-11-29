@@ -131,6 +131,7 @@
     const m = payModal();
     let s;
     try { s = (await U.pub()).settings; } catch (e) { toast(e.message, true); return; }
+    if (order.payTo) s = { promptpayId: order.payTo.pp, accountName: order.payTo.accName || order.sellerName, bankInfo: '' };
     let qr = '';
     if (s.promptpayId) {
       try { qr = PromptPay.svg(PromptPay.payload(s.promptpayId, order.amount)); } catch (e) { qr = ''; }

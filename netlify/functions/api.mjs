@@ -26,22 +26,28 @@ const DEFAULT_SETTINGS = {
   bankInfo: "",
   shield: "on",
   defaultLang: "th",
+  feeFree: "10",
+  feeL1: "8",
+  feeL2: "5",
+  freePosts: "2",
+  freeBuys: "2",
+  lockDays: "15",
 };
 const LANGS = ["th", "en", "zh", "zh-TW", "zh-HK", "ko", "ja", "lo", "vi", "my", "ms", "en-SG", "de", "pl"];
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
 
 const DEFAULT_PLANS = [
   {
-    id: "monthly", name: "รายเดือน", price: 299, days: 30, level: 1, badge: "",
-    perks: ["โหลดแพ็กเกจในคลังสมาชิกได้ไม่จำกัด", "อัปเดตเวอร์ชันใหม่ฟรีตลอดอายุสมาชิก", "ถามวิธีติดตั้งผ่าน LINE"],
+    id: "monthly", name: "รายเดือน", price: 299, days: 30, level: 1, badge: "", postLimit: 6, buyLimit: 6,
+    perks: ["โพสขายเว็บได้ 6 โพสต่อเดือน", "ซื้อ/ดาวน์โหลดได้ 6 รายการต่อเดือน", "โหลดฟรีระบบระดับสมาชิก", "ค่าธรรมเนียมผู้ขายต่ำลง"],
   },
   {
-    id: "yearly", name: "รายปี", price: 1299, days: 365, level: 1, badge: "คุ้มที่สุด",
-    perks: ["ทุกอย่างของแพ็กเกจรายเดือน", "จ่ายครั้งเดียวใช้ได้ทั้งปี", "ประหยัดกว่าจ่ายรายเดือน"],
+    id: "vip-year", name: "VIP รายปี", price: 2199, days: 365, level: 2, badge: "คุ้มที่สุด", postLimit: 0, buyLimit: 0,
+    perks: ["โพสขายเว็บได้ไม่จำกัด", "ซื้อ/ดาวน์โหลดได้ไม่จำกัด", "โพสของคุณได้สิทธิ์ขึ้นหน้าแรกก่อนแพ็กเกจต่ำกว่า", "ค่าธรรมเนียมผู้ขายต่ำสุด", "ซัพพอร์ตด่วนผ่าน LINE"],
   },
   {
-    id: "vip", name: "VIP", price: 1999, days: 0, level: 2, badge: "ตลอดชีพ",
-    perks: ["ปลดล็อกแพ็กเกจ VIP ทั้งหมด", "ใช้ได้ตลอดชีพ ไม่ต้องต่ออายุ", "ซัพพอร์ตด่วนผ่าน LINE"],
+    id: "vip-life", name: "VIP ตลอดชีพ", price: 3499, days: 0, level: 2, badge: "ตลอดชีพ", postLimit: 0, buyLimit: 0,
+    perks: ["ทุกอย่างของ VIP รายปี", "จ่ายครั้งเดียว ใช้ตลอดชีพ ไม่ต้องต่ออายุ", "ลำดับขึ้นหน้าแรกสูงสุด", "ซัพพอร์ตด่วนผ่าน LINE"],
   },
 ];
 
@@ -184,6 +190,7 @@ function normProduct(p) {
     pkgName: String(p.pkgName || ""),
     pkgSize: Number(p.pkgSize) || 0,
     pkgLink: String(p.pkgLink || ""),
+    ownerId: String(p.ownerId || ""),
   };
 }
 
@@ -217,9 +224,119 @@ async function loadProducts() {
 const saveProducts = (list) => D().setJSON("products", list);
 
 function publicProduct(p) {
-  const { pkgFile, pkgLink, ...rest } = p;
+  const { pkgFile, pkgLink, ownerId, ...rest } = p;
   const has = hasPkg(p);
-  return { ...rest, hasPackage: has, canBuy: p.priceNum > 0 && has };
+  return { ...rest, hasPackage: has, canBuy: p.priceNum > 0 && has, isFree: isFreeItem(p) && has, isSeller: !!ownerId };
+}
+
+async function loadSellerProducts() {
+  const { blobs } = await D().list({ prefix: "sp/" });
+  const rows = (await getMany(D(), blobs.map((b) => b.key).slice(0, 400))).filter(Boolean);
+  return rows.map(normProduct);
+}
+
+/* รายการหน้าเว็บ: ผู้ขายที่จ่ายแพ็กเกจสูงกว่าจะอยู่ก่อน และ 6 อันดับแรกขึ้นส่วน "แนะนำ" หน้าแรก */
+async function buildListing(plans, adminP, sellerP, now) {
+  const houseRank = plans.reduce((mx, p) => Math.max(mx, Number(p.price) || 0), 0);
+  const ids = [...new Set(sellerP.map((p) => p.ownerId))];
+  const owners = new Map();
+  (await getMany(D(), ids.map((i) => "u/" + i))).forEach((o) => { if (o) owners.set(o.id, o); });
+  const rows = [];
+  for (const p of adminP) {
+    if (p.status !== "published") continue;
+    rows.push({ ...publicProduct(p), sellerName: "", rank: houseRank, badgeLevel: 2, house: true });
+  }
+  for (const p of sellerP) {
+    if (p.status !== "published") continue;
+    const o = owners.get(p.ownerId);
+    if (!o || o.banned || !o.seller || !o.seller.on || o.seller.locked) continue;
+    const lv = activeLevel(o, now);
+    const rank = lv > 0 ? (Number(o.planPrice) || (lv === 2 ? 2199 : 299)) : 0;
+    const pu = publicProduct(p);
+    pu.canBuy = pu.canBuy && !!o.seller.pp;
+    rows.push({ ...pu, sellerName: o.name, rank, badgeLevel: lv, house: false });
+  }
+  rows.sort((a, b) => (b.rank - a.rank) || (a.house && b.house ? a.sort_order - b.sort_order : b.created_at - a.created_at));
+  return { products: rows, featured: rows.slice(0, 6).map((r) => r.id) };
+}
+
+/* ---------- บิลค่าธรรมเนียมผู้ขาย ---------- */
+const nextMonthStart = (key) => { const [y, mo] = key.split("-").map(Number); return Date.UTC(y, mo, 1) - 7 * HOUR; };
+
+async function addLedger(sellerId, amount, fee, now) {
+  const k = `sl/${sellerId}/${monthKey(now)}`;
+  const d = (await D().get(k, { type: "json" })) || { uid: sellerId, month: monthKey(now), sales: 0, count: 0, fee: 0 };
+  d.sales += amount; d.count += 1; d.fee = Math.round((d.fee + fee) * 100) / 100;
+  await D().setJSON(k, d);
+}
+
+async function runBilling(now = Date.now(), uid = "") {
+  const S = await loadSettings();
+  const lockDays = Math.min(60, Math.max(7, num(S.lockDays, 15)));
+  let issued = 0, locked = 0;
+  const { blobs } = await D().list({ prefix: uid ? `sl/${uid}/` : "sl/" });
+  for (const l of (await getMany(D(), blobs.map((b) => b.key))).filter(Boolean)) {
+    if (l.month >= monthKey(now) || !(l.fee > 0)) continue;
+    const k = `inv/${l.uid}/${l.month}`;
+    if (await D().get(k, { type: "json" })) continue;
+    const at = nextMonthStart(l.month);
+    await D().setJSON(k, { key: k, uid: l.uid, month: l.month, sales: l.sales, count: l.count, fee: l.fee, status: "open", issuedAt: at, dueAt: at + lockDays * DAY });
+    issued++;
+  }
+  const inv = await D().list({ prefix: uid ? `inv/${uid}/` : "inv/" });
+  for (const v of (await getMany(D(), inv.blobs.map((b) => b.key))).filter(Boolean)) {
+    if (v.status !== "open" || now <= v.dueAt) continue;
+    const u = await D().get("u/" + v.uid, { type: "json" });
+    if (u && u.seller && u.seller.on && !u.seller.locked) {
+      u.seller.locked = true; u.seller.lockReason = "unpaid"; u.seller.lockedAt = now;
+      await D().setJSON("u/" + u.id, u); locked++;
+    }
+  }
+  return { issued, locked };
+}
+
+async function maybeUnlock(u, now) {
+  const inv = await D().list({ prefix: `inv/${u.id}/` });
+  const rows = (await getMany(D(), inv.blobs.map((b) => b.key))).filter(Boolean);
+  const overdue = rows.some((v) => v.status === "open" && now > v.dueAt);
+  if (!overdue && u.seller && u.seller.locked && u.seller.lockReason === "unpaid") { u.seller.locked = false; u.seller.lockReason = ""; }
+}
+
+async function finalizeApprove(order, now, S) {
+  const buyer = await D().get("u/" + order.uid, { type: "json" });
+  if (!buyer) throw new HttpError(404, "ไม่พบสมาชิกของออเดอร์นี้");
+  let platform = true;
+  if (order.type === "plan") {
+    const plan = order.snap || (await loadPlans()).find((x) => x.id === order.refId);
+    if (!plan) throw new HttpError(404, "ไม่พบแพ็กเกจของออเดอร์นี้");
+    applyPlan(buyer, plan, now);
+  } else if (order.type === "product") {
+    buyer.owned = Array.from(new Set([...(buyer.owned || []), order.refId]));
+    const qd = await getQuota(buyer.id, now);
+    if (!qd.acq.includes(order.refId)) { qd.acq.push(order.refId); await saveQuota(qd); }
+    if (order.sellerId) {
+      platform = false;
+      const seller = await D().get("u/" + order.sellerId, { type: "json" });
+      const pct = seller ? feePct(seller, S, now) : num(S.feeFree, 10);
+      order.fee = Math.round(order.amount * pct) / 100; order.feePct = pct;
+      await addLedger(order.sellerId, order.amount, order.fee, now);
+    }
+  } else if (order.type === "invoice") {
+    const k = `inv/${buyer.id}/${order.refId}`;
+    const inv = await D().get(k, { type: "json" });
+    if (inv) { inv.status = "paid"; inv.paidAt = now; await D().setJSON(k, inv); }
+    await maybeUnlock(buyer, now);
+  }
+  await D().setJSON("u/" + buyer.id, buyer);
+  order.status = "approved"; order.decidedAt = now;
+  await D().setJSON(`o/${order.uid}/${order.id}`, order);
+  if (platform) {
+    const st = (await D().get("stats", { type: "json" })) || { total: 0, count: 0, months: {} };
+    st.total += order.amount; st.count += 1;
+    const mk = monthKey(now);
+    st.months[mk] = (st.months[mk] || 0) + order.amount;
+    await D().setJSON("stats", st);
+  }
 }
 
 async function loadSettings() {
@@ -252,7 +369,8 @@ function sanitizePlans(arr) {
     if (!Number.isInteger(days) || days < 0 || days > 36500) throw new HttpError(400, "จำนวนวันไม่ถูกต้อง (0 = ตลอดชีพ)");
     if (level !== 1 && level !== 2) throw new HttpError(400, "ระดับต้องเป็น 1 (สมาชิก) หรือ 2 (VIP)");
     const perks = (Array.isArray(x.perks) ? x.perks : String(x.perks || "").split("\n")).map((s) => clean(s, 120)).filter(Boolean).slice(0, 8);
-    return { id, name, price, days, level, badge: clean(x.badge, 20), perks };
+    const lim = (v, d) => { const n = v === undefined || v === "" ? d : Number(v); if (!Number.isInteger(n) || n < 0 || n > 99999) throw new HttpError(400, "จำนวนโพส/ซื้อต้องเป็นเลขจำนวนเต็ม 0 ขึ้นไป (0 = ไม่จำกัด)"); return n; };
+    return { id, name, price, days, level, badge: clean(x.badge, 20), postLimit: lim(x.postLimit, level === 2 ? 0 : 6), buyLimit: lim(x.buyLimit, level === 2 ? 0 : 6), perks };
   });
 }
 
@@ -310,22 +428,59 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 const activeLevel = (u, now = Date.now()) =>
   u.level > 0 && (u.expiresAt === 0 || u.expiresAt > now) ? u.level : 0;
 
+const planLim = (plan, k) => (plan[k] === undefined ? (plan.level === 2 ? 0 : 6) : Number(plan[k]) || 0);
+const bestLim = (a, b) => (a === 0 || b === 0 ? 0 : Math.max(a, b)); /* 0 = ไม่จำกัด */
+
 function applyPlan(u, plan, now = Date.now()) {
   const cur = activeLevel(u, now);
   const lifetime = cur > 0 && u.expiresAt === 0;
   const base = cur > 0 ? u.expiresAt : 0;
   if (plan.level >= cur) u.planId = plan.id;
+  u.planPrice = Math.max(cur > 0 ? Number(u.planPrice) || 0 : 0, Number(plan.price) || 0);
+  u.postLimit = cur > 0 && u.postLimit != null ? bestLim(u.postLimit, planLim(plan, "postLimit")) : planLim(plan, "postLimit");
+  u.buyLimit = cur > 0 && u.buyLimit != null ? bestLim(u.buyLimit, planLim(plan, "buyLimit")) : planLim(plan, "buyLimit");
   u.level = Math.max(cur, plan.level);
   u.expiresAt = plan.days === 0 || lifetime ? 0 : Math.max(now, base) + plan.days * DAY;
 }
 
-const entitled = (u, p, now = Date.now()) =>
-  hasPkg(p) && ((u.owned || []).includes(p.id) || (p.minLevel > 0 && activeLevel(u, now) >= p.minLevel));
+const isFreeItem = (p) => !!p.ownerId && p.priceNum === 0;
+const viaOf = (u, p, now = Date.now()) =>
+  (u.owned || []).includes(p.id) ? "owned"
+    : (p.minLevel > 0 && activeLevel(u, now) >= p.minLevel) ? "member"
+      : isFreeItem(p) ? "free" : "";
+const entitled = (u, p, now = Date.now()) => hasPkg(p) && !!viaOf(u, p, now);
+
+/* โควตาต่อเดือน (เวลาไทย): โพส และ การซื้อ/ดาวน์โหลด */
+const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+function limitsOf(u, S, now = Date.now()) {
+  const lv = activeLevel(u, now);
+  if (lv > 0) {
+    const pl = u.postLimit != null ? u.postLimit : (lv === 2 ? 0 : 6);
+    const bl = u.buyLimit != null ? u.buyLimit : (lv === 2 ? 0 : 6);
+    return { posts: pl === 0 ? null : pl, buys: bl === 0 ? null : bl };
+  }
+  return { posts: Math.max(0, num(S.freePosts, 2)), buys: Math.max(0, num(S.freeBuys, 2)) };
+}
+const feePct = (u, S, now = Date.now()) => {
+  const lv = activeLevel(u, now);
+  return Math.min(100, Math.max(0, num(lv === 2 ? S.feeL2 : lv === 1 ? S.feeL1 : S.feeFree, 10)));
+};
+async function getQuota(uid, now = Date.now()) {
+  const key = `q/${uid}/${monthKey(now)}`;
+  const d = await D().get(key, { type: "json" });
+  return { key, posts: (d && d.posts) || 0, acq: (d && d.acq) || [] };
+}
+const saveQuota = (q) => D().setJSON(q.key, { posts: q.posts, acq: q.acq });
+const quotaView = (u, S, q, now = Date.now()) => {
+  const l = limitsOf(u, S, now);
+  return { posts: { used: q.posts, limit: l.posts }, buys: { used: q.acq.length, limit: l.buys } };
+};
 
 const pubUser = (u) => ({
   id: u.id, email: u.email, name: u.name, phone: u.phone || "", line: u.line || "", birth: u.birth || "",
   level: activeLevel(u), expiresAt: u.expiresAt || 0, planId: u.planId || "",
   owned: u.owned || [], banned: !!u.banned, createdAt: u.createdAt || 0,
+  seller: u.seller ? { on: !!u.seller.on, pp: u.seller.pp || "", accName: u.seller.accName || "", locked: !!u.seller.locked, lockReason: u.seller.lockReason || "" } : { on: false, pp: "", accName: "", locked: false, lockReason: "" },
 });
 
 async function memberAuth(req) {
@@ -355,7 +510,16 @@ const orderView = (o) => ({
   id: o.id, code: o.id.slice(-6).toUpperCase(), uid: o.uid, email: o.email, name: o.name,
   type: o.type, refId: o.refId, title: o.title, amount: o.amount, status: o.status,
   createdAt: o.createdAt, slipAt: o.slipAt || 0, hasSlip: !!o.slip, decidedAt: o.decidedAt || 0, note: o.note || "",
+  sellerId: o.sellerId || "", sellerName: o.sellerName || "", payTo: o.payTo || null, fee: o.fee || 0,
 });
+
+async function findProduct(pid) {
+  const p = (await loadProducts()).find((x) => x.id === pid);
+  if (p) return p;
+  if (!/^[\w-]{8,60}$/.test(String(pid))) return null;
+  const sp = await D().get("sp/" + pid, { type: "json" });
+  return sp ? normProduct(sp) : null;
+}
 
 function dlView(p, via) {
   return { id: p.id, title: p.title, category: p.category, version: p.version, pkgType: p.pkgType, pkgName: p.pkgName, pkgSize: p.pkgSize, via };
@@ -388,11 +552,9 @@ export default async (req, context) => {
 
     /* ---------- สาธารณะ ---------- */
     if (m === "GET" && path === "/public") {
-      const [settings, plans, products] = await Promise.all([loadSettings(), loadPlans(), loadProducts()]);
-      return json(
-        { settings, plans, products: products.filter((p) => p.status === "published").map(publicProduct) },
-        200, { "Cache-Control": "public, max-age=0, must-revalidate" },
-      );
+      const [settings, plans, adminP, sellerP] = await Promise.all([loadSettings(), loadPlans(), loadProducts(), loadSellerProducts()]);
+      const list = await buildListing(plans, adminP, sellerP, now);
+      return json({ settings, plans, ...list }, 200, { "Cache-Control": "public, max-age=0, must-revalidate" });
     }
 
     if (m === "GET" && path.startsWith("/img/")) {
@@ -462,28 +624,46 @@ export default async (req, context) => {
       const u = await memberAuth(req);
 
       if (m === "GET" && path === "/member/me") {
-        const [orders, products] = await Promise.all([ordersOf(u.id), loadProducts()]);
-        const downloads = products
-          .filter((p) => entitled(u, p))
-          .map((p) => dlView(p, (u.owned || []).includes(p.id) ? "owned" : "member"));
-        return json({ user: pubUser(u), orders: orders.slice(0, 50).map(orderView), downloads });
+        const [orders, products, S, qd] = await Promise.all([ordersOf(u.id), loadProducts(), loadSettings(), getQuota(u.id, now)]);
+        const extraIds = (u.owned || []).filter((id) => !products.some((p) => p.id === id));
+        const extra = (await getMany(D(), extraIds.map((id) => "sp/" + id))).filter(Boolean).map(normProduct);
+        const freeSp = (await loadSellerProducts()).filter((p) => p.status === "published" && isFreeItem(p) && !(u.owned || []).includes(p.id));
+        const downloads = products.concat(extra, freeSp)
+          .filter((p) => entitled(u, p, now))
+          .map((p) => dlView(p, viaOf(u, p, now)));
+        return json({ user: pubUser(u), orders: orders.slice(0, 50).map(orderView), downloads, quota: quotaView(u, S, qd, now), feePct: feePct(u, S, now) });
       }
 
       if (m === "POST" && path === "/member/order") {
         const b = await readJson(req);
-        const orders = await ordersOf(u.id);
+        const [orders, S] = await Promise.all([ordersOf(u.id), loadSettings()]);
         const pending = orders.filter((o) => o.status === "pending");
-        let title, amount, refId, snap = null;
+        let title, amount, refId, snap = null, seller = null;
         if (b.type === "plan") {
           const plan = (await loadPlans()).find((x) => x.id === b.refId);
           if (!plan) throw new HttpError(404, "ไม่พบแพ็กเกจนี้");
           title = "สมาชิก" + plan.name; amount = plan.price; refId = plan.id;
-          snap = { id: plan.id, level: plan.level, days: plan.days };
+          snap = { id: plan.id, level: plan.level, days: plan.days, price: plan.price, postLimit: planLim(plan, "postLimit"), buyLimit: planLim(plan, "buyLimit") };
         } else if (b.type === "product") {
-          const p = (await loadProducts()).find((x) => x.id === b.refId && x.status === "published");
-          if (!p || !(p.priceNum > 0) || !hasPkg(p)) throw new HttpError(404, "สินค้านี้ยังไม่เปิดให้ซื้อ กรุณาติดต่อผ่าน LINE");
+          const p = await findProduct(String(b.refId || ""));
+          if (!p || p.status !== "published" || !hasPkg(p)) throw new HttpError(404, "สินค้านี้ยังไม่เปิดให้ซื้อ กรุณาติดต่อผ่าน LINE");
+          if (p.ownerId) {
+            if (p.priceNum === 0) throw new HttpError(400, "รายการนี้ดาวน์โหลดฟรี ไม่ต้องซื้อ");
+            const o = await D().get("u/" + p.ownerId, { type: "json" });
+            if (!o || o.banned || !o.seller || !o.seller.on || o.seller.locked || !o.seller.pp) throw new HttpError(404, "ผู้ขายรายนี้ยังไม่พร้อมรับออเดอร์");
+            if (o.id === u.id) throw new HttpError(400, "ซื้อโพสของตัวเองไม่ได้");
+            seller = { sellerId: o.id, sellerName: o.name, payTo: { pp: o.seller.pp, accName: o.seller.accName || "" } };
+          } else if (!(p.priceNum > 0)) throw new HttpError(404, "สินค้านี้ยังไม่เปิดให้ซื้อ กรุณาติดต่อผ่าน LINE");
           if ((u.owned || []).includes(p.id)) throw new HttpError(409, "คุณซื้อแพ็กเกจนี้แล้ว ไปที่หน้าสมาชิกเพื่อดาวน์โหลด");
+          const qd = await getQuota(u.id, now);
+          const lim = limitsOf(u, S, now).buys;
+          const used = qd.acq.length + pending.filter((o) => o.type === "product" && o.refId !== p.id).length;
+          if (lim !== null && !qd.acq.includes(p.id) && used >= lim) throw new HttpError(429, `ซื้อ/ดาวน์โหลดครบโควตาเดือนนี้แล้ว (${used}/${lim}) อัปเกรดแพ็กเกจเพื่อซื้อเพิ่ม`);
           title = p.title; amount = p.priceNum; refId = p.id;
+        } else if (b.type === "invoice") {
+          const inv = await D().get(`inv/${u.id}/${clean(b.refId, 10)}`, { type: "json" });
+          if (!inv || inv.status !== "open") throw new HttpError(404, "ไม่พบบิลที่ค้างชำระ");
+          title = "ค่าธรรมเนียมผู้ขาย " + inv.month; amount = inv.fee; refId = inv.month;
         } else {
           throw new HttpError(400, "ประเภทรายการไม่ถูกต้อง");
         }
@@ -491,8 +671,9 @@ export default async (req, context) => {
         if (dup) return json({ order: orderView(dup) });
         if (pending.length >= MAX_PENDING) throw new HttpError(429, "มีออเดอร์ค้างชำระหลายรายการ กรุณาชำระหรือยกเลิกรายการเดิมก่อน");
         const id = rid();
-        const order = { id, uid: u.id, email: u.email, name: u.name, type: b.type, refId, title, amount, snap, status: "pending", createdAt: now, slip: "", slipAt: 0, decidedAt: 0, note: "" };
+        const order = { id, uid: u.id, email: u.email, name: u.name, type: b.type, refId, title, amount, snap, status: "pending", createdAt: now, slip: "", slipAt: 0, decidedAt: 0, note: "", ...(seller || {}) };
         await D().setJSON(`o/${u.id}/${id}`, order);
+        if (seller) await D().setJSON(`so/${seller.sellerId}/${id}`, { uid: u.id });
         return json({ order: orderView(order) });
       }
 
@@ -522,8 +703,17 @@ export default async (req, context) => {
       }
 
       if (m === "GET" && path === "/member/download") {
-        const p = (await loadProducts()).find((x) => x.id === q.get("pid"));
-        if (!p || !entitled(u, p)) throw new HttpError(403, "ยังไม่มีสิทธิ์ดาวน์โหลดแพ็กเกจนี้ กรุณาซื้อหรือสมัครสมาชิกก่อน");
+        const p = await findProduct(String(q.get("pid") || ""));
+        if (!p || !entitled(u, p, now)) throw new HttpError(403, "ยังไม่มีสิทธิ์ดาวน์โหลดแพ็กเกจนี้ กรุณาซื้อหรือสมัครสมาชิกก่อน");
+        if (p.ownerId && p.status !== "published" && !(u.owned || []).includes(p.id)) throw new HttpError(404, "โพสนี้ถูกซ่อนอยู่");
+        if (viaOf(u, p, now) !== "owned") {
+          const [S, qd] = await Promise.all([loadSettings(), getQuota(u.id, now)]);
+          if (!qd.acq.includes(p.id)) {
+            const lim = limitsOf(u, S, now).buys;
+            if (lim !== null && qd.acq.length >= lim) throw new HttpError(403, `ซื้อ/ดาวน์โหลดครบโควตาเดือนนี้แล้ว (${qd.acq.length}/${lim}) อัปเกรดแพ็กเกจเพื่อเพิ่ม`);
+            qd.acq.push(p.id); await saveQuota(qd);
+          }
+        }
         if (p.pkgType === "link") return json({ link: p.pkgLink });
         const ab = await PKG().get(p.pkgFile, { type: "arrayBuffer" });
         if (!ab) throw new HttpError(404, "ไม่พบไฟล์แพ็กเกจ กรุณาติดต่อผู้ดูแล");
@@ -537,6 +727,150 @@ export default async (req, context) => {
         u.name = name; u.phone = clean(b.phone, 20); u.line = clean(b.line, 40); u.birth = parseBirth(b.birth);
         await D().setJSON("u/" + u.id, u);
         return json({ ok: true, user: pubUser(u) });
+      }
+
+      /* ---------- ผู้ขาย (สมาชิกลงขายเอง) ---------- */
+      if (path.startsWith("/member/seller") || path === "/member/report") {
+        const S = await loadSettings();
+        const sellerOn = () => { if (!u.seller || !u.seller.on) throw new HttpError(403, "กรุณาเปิดใช้งานบัญชีผู้ขายก่อน"); };
+        const canPost = () => {
+          sellerOn();
+          if (u.seller.locked) throw new HttpError(403, "บัญชีผู้ขายถูกล็อก กรุณาชำระบิลค่าธรรมเนียมที่ค้าง หรือติดต่อผู้ดูแล");
+        };
+
+        if (m === "POST" && path === "/member/report") {
+          const b = await readJson(req);
+          const pid = clean(b.pid, 60);
+          if (!/^[\w-]{8,60}$/.test(pid)) throw new HttpError(400, "ข้อมูลไม่ถูกต้อง");
+          await D().setJSON(`rp/${pid}/${u.id}`, { reason: clean(b.reason, 300), at: now });
+          return json({ ok: true });
+        }
+
+        if (m === "POST" && path === "/member/seller") {
+          const b = await readJson(req);
+          const pp = String(b.promptpayId || "").replace(/\D/g, "");
+          if (![10, 13, 15].includes(pp.length)) throw new HttpError(400, "เลขพร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขบัตร/เลขนิติบุคคล 13 หลัก");
+          if (!(u.seller && u.seller.on) && b.accept !== true) throw new HttpError(400, "กรุณายอมรับเงื่อนไขการเป็นผู้ขาย");
+          u.seller = { ...(u.seller || {}), on: true, pp, accName: clean(b.accountName, 80), termsAt: (u.seller && u.seller.termsAt) || now };
+          await D().setJSON("u/" + u.id, u);
+          return json({ user: pubUser(u) });
+        }
+
+        if (m === "GET" && path === "/member/seller/overview") {
+          sellerOn();
+          await runBilling(now, u.id);
+          const fresh = await D().get("u/" + u.id, { type: "json" });
+          const [qd, own, so, inv, led] = await Promise.all([
+            getQuota(u.id, now),
+            loadSellerProducts().then((l) => l.filter((p) => p.ownerId === u.id)),
+            D().list({ prefix: `so/${u.id}/` }),
+            D().list({ prefix: `inv/${u.id}/` }),
+            D().get(`sl/${u.id}/${monthKey(now)}`, { type: "json" }),
+          ]);
+          const ptrs = so.blobs.map((b) => b.key).sort((a, c) => c.split("/")[2].localeCompare(a.split("/")[2])).slice(0, 100);
+          const ords = [];
+          for (const k of ptrs) {
+            const pt = await D().get(k, { type: "json" });
+            const o = pt ? await D().get(`o/${pt.uid}/${k.split("/")[2]}`, { type: "json" }) : null;
+            if (o) ords.push({ ...orderView(o), email: "" });
+          }
+          const invoices = (await getMany(D(), inv.blobs.map((b) => b.key))).filter(Boolean).sort((a, c) => c.month.localeCompare(a.month));
+          return json({
+            user: pubUser(fresh), quota: quotaView(fresh, S, qd, now), feePct: feePct(fresh, S, now),
+            lockDays: num(S.lockDays, 15), posts: own.map((p) => ({ ...p, pkgFile: undefined })).sort((a, c) => c.created_at - a.created_at),
+            orders: ords, invoices, month: { key: monthKey(now), sales: led ? led.sales : 0, count: led ? led.count : 0, fee: led ? led.fee : 0 },
+          });
+        }
+
+        if (m === "POST" && path === "/member/seller/upload") {
+          canPost();
+          const buf = await readBinary(req, LIMITS.img, "รูป");
+          if (!isJpeg(buf)) throw new HttpError(400, "รองรับเฉพาะไฟล์ JPEG");
+          const key = crypto.randomUUID() + ".jpg";
+          await IMG().set(key, toAB(buf));
+          return json({ url: "/api/img/" + key });
+        }
+
+        if (m === "POST" && path === "/member/seller/product") {
+          canPost();
+          const c = sanitizeProduct(await readJson(req));
+          const old = c.id ? await D().get("sp/" + c.id, { type: "json" }) : null;
+          if (c.id && (!old || old.ownerId !== u.id)) throw new HttpError(404, "ไม่พบโพสนี้");
+          if (c.priceNum > 0 && !(u.seller && u.seller.pp)) throw new HttpError(400, "กรุณาตั้งค่าพร้อมเพย์ผู้ขายก่อนตั้งราคา");
+          let qd = null;
+          if (!old) {
+            qd = await getQuota(u.id, now);
+            const lim = limitsOf(u, S, now).posts;
+            if (lim !== null && qd.posts >= lim) throw new HttpError(429, `โพสครบโควตาเดือนนี้แล้ว (${qd.posts}/${lim}) อัปเกรดแพ็กเกจเพื่อโพสเพิ่ม`);
+          }
+          const id = old ? old.id : crypto.randomUUID();
+          let pkg = { pkgFile: "", pkgName: "", pkgSize: 0 }, type = c.pkgType;
+          if (type === "file") {
+            if (old && old.pkgType === "file" && old.pkgFile) pkg = { pkgFile: old.pkgFile, pkgName: old.pkgName, pkgSize: old.pkgSize };
+            else type = "none";
+          }
+          if (old && old.pkgType === "file" && old.pkgFile && pkg.pkgFile !== old.pkgFile) await PKG().delete(old.pkgFile).catch(() => {});
+          if (old) await Promise.all(normProduct(old).images.filter((x) => !c.images.includes(x)).map((x) => IMG().delete(x.replace("/api/img/", "")).catch(() => {})));
+          const rec = normProduct({ ...c, ...pkg, pkgType: type, id, ownerId: u.id, minLevel: 0, sort_order: 0, created_at: old ? old.created_at : now, updated_at: now });
+          await D().setJSON("sp/" + id, rec);
+          if (qd) { qd.posts += 1; await saveQuota(qd); }
+          return json({ ok: true, id });
+        }
+
+        if (m === "POST" && path === "/member/seller/product/delete") {
+          sellerOn();
+          const { id } = await readJson(req);
+          const old = await D().get("sp/" + clean(id, 60), { type: "json" });
+          if (!old || old.ownerId !== u.id) throw new HttpError(404, "ไม่พบโพสนี้");
+          await D().delete("sp/" + old.id);
+          await Promise.all([
+            ...normProduct(old).images.map((x) => IMG().delete(x.replace("/api/img/", "")).catch(() => {})),
+            old.pkgFile ? PKG().delete(old.pkgFile).catch(() => {}) : null,
+          ]);
+          return json({ ok: true });
+        }
+
+        if (m === "POST" && path === "/member/seller/package") {
+          canPost();
+          const pid = clean(q.get("pid"), 60);
+          const old = await D().get("sp/" + pid, { type: "json" });
+          if (!old || old.ownerId !== u.id) throw new HttpError(404, "ไม่พบโพสนี้ กรุณาบันทึกโพสก่อนอัปโหลดไฟล์");
+          const buf = await readBinary(req, LIMITS.pkg, "ไฟล์แพ็กเกจ");
+          const name = clean(q.get("name"), 120).replace(/[\\/:*?"<>|\r\n]/g, "_") || "package.zip";
+          const key = `${pid}/${rid()}`;
+          await PKG().set(key, toAB(buf));
+          if (old.pkgType === "file" && old.pkgFile) await PKG().delete(old.pkgFile).catch(() => {});
+          await D().setJSON("sp/" + pid, normProduct({ ...old, pkgType: "file", pkgFile: key, pkgName: name, pkgSize: buf.length, pkgLink: "", updated_at: now }));
+          return json({ ok: true, pkgName: name, pkgSize: buf.length });
+        }
+
+        if (m === "GET" && path === "/member/seller/slip") {
+          sellerOn();
+          const uid = clean(q.get("uid"), 60), oid = clean(q.get("oid"), 40);
+          const order = await D().get(`o/${uid}/${oid}`, { type: "json" });
+          if (!order || order.sellerId !== u.id || !order.slip) throw new HttpError(404, "ไม่พบสลิป");
+          const ab = await SLIP().get(order.slip, { type: "arrayBuffer" });
+          if (!ab) throw new HttpError(404, "ไม่พบสลิป");
+          return new Response(ab, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
+        }
+
+        if (m === "POST" && path === "/member/seller/order/decide") {
+          sellerOn();
+          const b = await readJson(req);
+          const key = `o/${clean(b.uid, 60)}/${clean(b.oid, 40)}`;
+          const order = await D().get(key, { type: "json" });
+          if (!order || order.sellerId !== u.id) throw new HttpError(404, "ไม่พบออเดอร์");
+          if (order.status !== "pending") throw new HttpError(409, "ออเดอร์นี้ถูกดำเนินการไปแล้ว");
+          order.note = clean(b.note, 200);
+          if (b.action === "approve") {
+            if (!order.slip) throw new HttpError(400, "ผู้ซื้อยังไม่ได้แนบสลิป");
+            await finalizeApprove(order, now, S);
+          } else if (b.action === "reject") {
+            order.status = "rejected"; order.decidedAt = now;
+            await D().setJSON(key, order);
+          } else throw new HttpError(400, "คำสั่งไม่ถูกต้อง");
+          return json({ ok: true, order: orderView(order) });
+        }
       }
 
       if (m === "POST" && path === "/member/password") {
@@ -560,6 +894,7 @@ export default async (req, context) => {
       }
 
       if (m === "GET" && path === "/admin/dashboard") {
+        await runBilling(now).catch(() => {});
         const [users, orders, stats] = await Promise.all([
           D().list({ prefix: "u/" }),
           recentOrders(200),
@@ -572,6 +907,7 @@ export default async (req, context) => {
           pending: pending.length,
           pendingOrders: pending.slice(0, 8).map(orderView),
           revenueTotal: st.total, revenueMonth: st.months[monthKey(now)] || 0, ordersApproved: st.count,
+          openInvoices: (await getMany(D(), (await D().list({ prefix: "inv/" })).blobs.map((b) => b.key))).filter((v) => v && v.status === "open").length,
         });
       }
 
@@ -599,23 +935,7 @@ export default async (req, context) => {
         if (order.status !== "pending") throw new HttpError(409, "ออเดอร์นี้ถูกดำเนินการไปแล้ว");
         order.note = clean(b.note, 200);
         if (b.action === "approve") {
-          const u = await D().get("u/" + order.uid, { type: "json" });
-          if (!u) throw new HttpError(404, "ไม่พบสมาชิกของออเดอร์นี้");
-          if (order.type === "plan") {
-            const plan = order.snap || (await loadPlans()).find((x) => x.id === order.refId);
-            if (!plan) throw new HttpError(404, "ไม่พบแพ็กเกจของออเดอร์นี้");
-            applyPlan(u, plan, now);
-          } else {
-            u.owned = Array.from(new Set([...(u.owned || []), order.refId]));
-          }
-          await D().setJSON("u/" + u.id, u);
-          order.status = "approved"; order.decidedAt = now;
-          await D().setJSON(key, order);
-          const st = (await D().get("stats", { type: "json" })) || { total: 0, count: 0, months: {} };
-          st.total += order.amount; st.count += 1;
-          const mk = monthKey(now);
-          st.months[mk] = (st.months[mk] || 0) + order.amount;
-          await D().setJSON("stats", st);
+          await finalizeApprove(order, now, await loadSettings());
         } else if (b.action === "reject") {
           order.status = "rejected"; order.decidedAt = now;
           await D().setJSON(key, order);
@@ -647,6 +967,8 @@ export default async (req, context) => {
           case "revoke": u.level = 0; u.expiresAt = 0; u.planId = ""; break;
           case "giveProduct": u.owned = Array.from(new Set([...(u.owned || []), clean(b.productId, 60)])); break;
           case "takeProduct": u.owned = (u.owned || []).filter((x) => x !== b.productId); break;
+          case "lockSeller": u.seller = { ...(u.seller || { on: false }), locked: true, lockReason: "admin", lockedAt: now }; break;
+          case "unlockSeller": if (u.seller) { u.seller.locked = false; u.seller.lockReason = ""; } break;
           case "ban": u.banned = true; break;
           case "unban": u.banned = false; break;
           case "reset": {
@@ -708,6 +1030,43 @@ export default async (req, context) => {
         return json({ ok: true });
       }
 
+      if (m === "GET" && path === "/admin/invoices") {
+        const { blobs } = await D().list({ prefix: "inv/" });
+        const rows = (await getMany(D(), blobs.map((b) => b.key))).filter(Boolean).sort((a, b) => b.month.localeCompare(a.month));
+        const names = new Map();
+        (await getMany(D(), [...new Set(rows.map((r) => r.uid))].map((id) => "u/" + id))).forEach((x) => { if (x) names.set(x.id, x); });
+        return json({ invoices: rows.map((r) => ({ ...r, name: (names.get(r.uid) || {}).name || "", email: (names.get(r.uid) || {}).email || "", locked: !!((names.get(r.uid) || {}).seller || {}).locked })) });
+      }
+
+      if (m === "POST" && path === "/admin/billing/run") {
+        return json({ ok: true, ...(await runBilling(now)) });
+      }
+
+      if (m === "GET" && path === "/admin/sellerposts") {
+        const posts = await loadSellerProducts();
+        const rp = await D().list({ prefix: "rp/" });
+        const counts = {};
+        rp.blobs.forEach((b) => { const pid = b.key.split("/")[1]; counts[pid] = (counts[pid] || 0) + 1; });
+        const names = new Map();
+        (await getMany(D(), [...new Set(posts.map((p) => p.ownerId))].map((id) => "u/" + id))).forEach((x) => { if (x) names.set(x.id, x); });
+        return json({ posts: posts.sort((a, b) => b.created_at - a.created_at).map((p) => ({ id: p.id, title: p.title, status: p.status, priceNum: p.priceNum, created_at: p.created_at, ownerId: p.ownerId, ownerName: (names.get(p.ownerId) || {}).name || "", ownerEmail: (names.get(p.ownerId) || {}).email || "", reports: counts[p.id] || 0 })) });
+      }
+
+      if (m === "POST" && path === "/admin/sellerpost") {
+        const b = await readJson(req);
+        const id = clean(b.id, 60);
+        const p = await D().get("sp/" + id, { type: "json" });
+        if (!p) throw new HttpError(404, "ไม่พบโพส");
+        if (b.action === "delete") {
+          await D().delete("sp/" + id);
+          await Promise.all([...normProduct(p).images.map((x) => IMG().delete(x.replace("/api/img/", "")).catch(() => {})), p.pkgFile ? PKG().delete(p.pkgFile).catch(() => {}) : null]);
+        } else if (b.action === "hide" || b.action === "show") {
+          p.status = b.action === "show" ? "published" : "draft";
+          await D().setJSON("sp/" + id, p);
+        } else throw new HttpError(400, "คำสั่งไม่ถูกต้อง");
+        return json({ ok: true });
+      }
+
       if (m === "POST" && path === "/admin/plans") {
         const plans = sanitizePlans((await readJson(req)).plans);
         await D().setJSON("plans", plans);
@@ -720,6 +1079,9 @@ export default async (req, context) => {
         SETTING_KEYS.forEach((k) => { out[k] = clean(b[k], 1000) || (k === "accountName" || k === "bankInfo" ? "" : DEFAULT_SETTINGS[k]); });
         out.shield = b.shield === "off" ? "off" : "on";
         out.defaultLang = LANGS.includes(b.defaultLang) ? b.defaultLang : "th";
+        const clamp = (k, lo, hi, d, step) => { const n = Number(b[k]); out[k] = String(Number.isFinite(n) && String(b[k]).trim() !== "" ? Math.min(hi, Math.max(lo, Math.round(n / step) * step)) : d); };
+        clamp("feeFree", 0, 30, 10, 0.5); clamp("feeL1", 0, 30, 8, 0.5); clamp("feeL2", 0, 30, 5, 0.5);
+        clamp("freePosts", 0, 999, 2, 1); clamp("freeBuys", 0, 999, 2, 1); clamp("lockDays", 7, 60, 15, 1);
         out.promptpayId = String(out.promptpayId).replace(/[^\d]/g, "");
         await D().setJSON("settings", out);
         return json({ ok: true, settings: out });
@@ -776,4 +1138,5 @@ export default async (req, context) => {
   }
 };
 
+export { runBilling };
 export const config = { path: "/api/*" };

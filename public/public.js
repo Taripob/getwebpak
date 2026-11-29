@@ -2,7 +2,7 @@
   'use strict';
   const { $, esc, money } = U;
   const T = (k, v) => I18n.t(k, v);
-  const st = { settings: {}, plans: [], products: [], cat: 'all', me: null, openId: null };
+  const st = { settings: {}, plans: [], products: [], featured: [], cat: 'all', q: '', me: null, openId: null };
   const TH = I18n.D.th;
 
   /* ข้อความที่แอดมินไม่ได้แก้ (ยังเป็นค่าเริ่มต้น) จะแปลตามภาษาที่เลือก ถ้าแก้เองจะแสดงตามที่พิมพ์ */
@@ -10,7 +10,6 @@
 
   function renderSettings() {
     const s = st.settings;
-    $('#brandName').textContent = s.siteName;
     $('#heroTitle').textContent = setting(s.heroTitle, 'h.t');
     $('#heroSub').textContent = setting(s.heroSub, 'h.s');
     const m = /^สงวนลิขสิทธิ์ © (.*)$/.exec(s.footer || '');
@@ -64,7 +63,7 @@
     if (p.minLevel === 2) t.push(`<span class="tag tag-pop">${esc(T('t.vip'))}</span>`);
     return t.join('');
   }
-  const priceText = (p) => p.price || (p.canBuy ? T('pr.sep', { p: money(p.priceNum) }) : '');
+  const priceText = (p) => (p.isFree ? T('sel.free') : p.isSeller ? (p.canBuy ? '฿' + money(p.priceNum) : '') : (p.price || (p.canBuy ? T('pr.sep', { p: money(p.priceNum) }) : '')));
 
   function card(p) {
     const n = p.images.length;
@@ -76,6 +75,7 @@
       <div class="card-b">
         <div class="tags">${p.category ? `<span class="tag tag-mute">${esc(p.category)}</span>` : ''}${accessTags(p)}</div>
         <h3>${esc(p.title)}</h3>
+        ${p.isSeller ? `<div class="by">${esc(T('sel.by', { n: p.sellerName }))}</div>` : ''}
         <p class="muted clamp">${esc(p.description)}</p>
         <div class="card-f"><b>${esc(priceText(p))}</b><span>${esc(T('w.view'))}</span></div>
       </div></article>`;
@@ -88,15 +88,35 @@
     $('#chips').innerHTML = cats.length < 2 ? '' : [['all', T('w.all')]].concat(cats.map((c) => [c, c])).map(([v, n]) => `<button type="button" class="chip${v === st.cat ? ' on' : ''}" data-cat="${esc(v)}">${esc(n)}</button>`).join('');
   }
 
+  const hay = (p) => [p.title, p.category, p.description, p.features, p.sellerName].join(' ').toLowerCase();
+  function matches() {
+    const words = st.q.toLowerCase().split(/\s+/).filter(Boolean);
+    return st.products.filter((p) => (st.cat === 'all' || p.category === st.cat) && words.every((w) => hay(p).includes(w)));
+  }
+
+  function renderIdeas() {
+    $('#ideas').innerHTML = [1, 2, 3, 4, 5, 6].map((i) => `<button type="button" class="chip idea" data-idea="${esc(T('sr.i' + i))}">${esc(T('sr.i' + i))}</button>`).join('');
+  }
+
   function renderGrid() {
-    const list = st.products.filter((p) => st.cat === 'all' || p.category === st.cat);
+    const list = matches();
+    const searching = !!st.q.trim();
+    const feat = st.featured.map((id) => st.products.find((p) => p.id === id)).filter(Boolean);
+    $('#featBox').hidden = searching || st.cat !== 'all' || feat.length === 0 || st.products.length <= feat.length;
+    $('#featGrid').innerHTML = feat.map(card).join('');
     $('#grid').innerHTML = list.map(card).join('');
-    $('#emptyMsg').textContent = st.products.length ? T('w.cat') : T('w.none');
-    $('#emptyMsg').hidden = list.length > 0;
+    const rm = $('#resMsg');
+    rm.hidden = !searching;
+    if (searching) rm.textContent = T(list.length ? 'sr.res' : 'sr.none', { n: list.length, q: st.q.trim() });
+    $('#emptyMsg').textContent = st.products.length ? (searching ? '' : T('w.cat')) : T('w.none');
+    $('#emptyMsg').hidden = list.length > 0 || searching;
   }
 
   /* ---------- แพ็กเกจสมาชิก ---------- */
   function renderPlans() {
+    const s = st.settings;
+    $('#planFree').textContent = T('pl.free', { b: s.freeBuys, p: s.freePosts });
+    $('#planFee').textContent = T('pl.fee', { a: s.feeFree, b: s.feeL1, c: s.feeL2 });
     const monthly = st.plans.find((p) => p.days === 30);
     const cur = st.me && st.me.user;
     $('#planGrid').innerHTML = st.plans.map((p) => {
@@ -122,6 +142,7 @@
     const dl = st.me && st.me.downloads.some((d) => d.id === p.id);
     const demo = /^https?:\/\//i.test(p.demo_url) ? p.demo_url : '';
     const out = [];
+    if (!dl && p.isFree) out.push(`<button class="btn btn-primary btn-block" type="button" data-free="${esc(p.id)}">${esc(T('sel.free'))}</button>`);
     if (dl) out.push(`<a class="btn btn-primary btn-block" href="/member#dl">${esc(T('d.dl'))}</a>`);
     else {
       if (p.canBuy) out.push(`<button class="btn btn-primary btn-block" type="button" data-buy="product:${esc(p.id)}">${esc(T('d.buy', { p: money(p.priceNum) }))}</button>`);
@@ -142,11 +163,13 @@
     $('#pmInfo').innerHTML = `
       <div class="tags">${p.category ? `<span class="tag tag-mute">${esc(p.category)}</span>` : ''}${accessTags(p)}${p.version ? `<span class="tag">${esc(T('d.ver', { v: p.version }))}</span>` : ''}</div>
       <h2>${esc(p.title)}</h2>
+      ${p.isSeller ? `<div class="by">${esc(T('sel.by', { n: p.sellerName }))}</div>` : ''}
       ${priceText(p) ? `<div class="price">${esc(priceText(p))}</div>` : ''}
       ${p.description ? `<p class="muted">${esc(p.description).replace(/\n/g, '<br>')}</p>` : ''}
       ${feats.length ? `<ul class="feat">${feats.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
       <div class="cta">${ctas(p)}</div>
-      <p class="hint">${esc(T('d.hint'))}</p>`;
+      <p class="hint">${esc(p.isSeller ? T('sel.pay') : T('d.hint'))}</p>
+      ${p.isSeller ? `<button class="link-btn" type="button" data-report="${esc(p.id)}">${esc(T('sel.rep'))}</button>` : ''}`;
   }
 
   function openProduct(id) {
@@ -183,6 +206,7 @@
 
   function renderAll() {
     renderSettings();
+    renderIdeas();
     renderChips();
     renderGrid();
     renderPlans();
@@ -203,7 +227,21 @@
   document.addEventListener('click', (e) => {
     const line = e.target.closest('[data-line]');
     if (line) { e.preventDefault(); U.openLine(st.settings, line.dataset.line); return; }
-    const chip = e.target.closest('.chip');
+    const idea = e.target.closest('[data-idea]');
+    if (idea) { $('#q').value = idea.dataset.idea; st.q = idea.dataset.idea; renderGrid(); $('#works').scrollIntoView(); return; }
+    const fr = e.target.closest('[data-free]');
+    if (fr) { document.querySelectorAll('#pm').forEach((m) => U.closeM(m)); if (Shop.ensureLogin) Shop.ensureLogin().then((ok) => { if (ok) location.href = '/member#dl'; }); return; }
+    const rp = e.target.closest('[data-report]');
+    if (rp) {
+      Shop.ensureLogin().then(async (ok) => {
+        if (!ok) return;
+        const reason = prompt(T('sel.repq'));
+        if (reason === null) return;
+        try { await U.api('/member/report', { method: 'POST', auth: 'member', json: { pid: rp.dataset.report, reason } }); U.toast(T('sel.repd')); } catch (ex) { U.toast(ex.message, true); }
+      });
+      return;
+    }
+    const chip = e.target.closest('.chip:not(.idea)');
     if (chip) { st.cat = chip.dataset.cat; renderChips(); renderGrid(); return; }
     const c = e.target.closest('.card');
     if (c) { openProduct(c.dataset.id); return; }
@@ -220,6 +258,12 @@
       openProduct(e.target.dataset.id);
     }
   });
+  document.addEventListener('submit', (e) => {
+    if (e.target.id !== 'searchF') return;
+    e.preventDefault();
+    st.q = $('#q').value; renderGrid(); $('#works').scrollIntoView();
+  });
+  document.addEventListener('input', (e) => { if (e.target.id === 'q') { st.q = e.target.value; renderGrid(); } });
   document.addEventListener('shop:change', refreshMe);
   document.addEventListener('lang:change', () => { if (st.settings.siteName) renderAll(); });
 
@@ -227,7 +271,7 @@
   (async () => {
     try {
       const d = await U.pub();
-      st.settings = d.settings; st.plans = d.plans; st.products = d.products;
+      st.settings = d.settings; st.plans = d.plans; st.products = d.products; st.featured = d.featured || [];
     } catch (e) {
       $('#grid').innerHTML = '';
       $('#emptyMsg').textContent = T('w.err') + ': ' + e.message;

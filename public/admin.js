@@ -4,7 +4,7 @@
   const root = $('#root');
   const A = (path, o = {}) => api(path, Object.assign({ auth: 'admin' }, o));
   const st = { tab: 'dash', data: null, orders: [], users: [], filter: 'pending', q: '', dash: null };
-  const TABS = [['dash', 'ภาพรวม'], ['orders', 'ออเดอร์'], ['users', 'สมาชิก'], ['products', 'เว็บที่ขาย'], ['plans', 'แพ็กเกจสมาชิก'], ['settings', 'ตั้งค่า'], ['account', 'บัญชี']];
+  const TABS = [['dash', 'ภาพรวม'], ['orders', 'ออเดอร์'], ['users', 'สมาชิก'], ['products', 'เว็บที่ขาย'], ['market', 'ตลาดผู้ขาย'], ['plans', 'แพ็กเกจสมาชิก'], ['settings', 'ตั้งค่า'], ['account', 'บัญชี']];
   const OST = { pending: ['tag-warn', 'รอตรวจสอบ'], approved: ['tag-ok', 'อนุมัติแล้ว'], rejected: ['tag-bad', 'ไม่อนุมัติ'], cancelled: ['tag-mute', 'ยกเลิก'] };
 
   const modal = (html, cls) => {
@@ -54,7 +54,7 @@
     const pane = $('#pane');
     pane.innerHTML = '<p class="muted">กำลังโหลด…</p>';
     try {
-      await ({ dash: tDash, orders: tOrders, users: tUsers, products: tProducts, plans: tPlans, settings: tSettings, account: tAccount })[st.tab](pane);
+      await ({ dash: tDash, orders: tOrders, users: tUsers, products: tProducts, market: tMarket, plans: tPlans, settings: tSettings, account: tAccount })[st.tab](pane);
     } catch (e) {
       if (e.status === 401) { loginView(); toast('หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่', true); return; }
       pane.innerHTML = `<p class="err">${esc(e.message)}</p>`;
@@ -158,6 +158,7 @@
       <div class="row" style="margin-bottom:14px"><select class="inp grow" id="gProd">${products.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select><button class="btn btn-soft" type="button" id="gpBtn">มอบให้</button></div>
       <div class="sep"></div>
       <div class="row" style="margin-top:12px"><button class="btn btn-ghost" type="button" id="rsBtn">รีเซ็ตรหัสผ่าน</button>
+      ${u.seller && u.seller.on ? `<button class="btn ${u.seller.locked ? 'btn-soft' : 'btn-danger'}" type="button" id="slBtn">${u.seller.locked ? 'ปลดล็อกผู้ขาย' : 'ล็อกผู้ขาย'}</button>` : ''}
       <button class="btn ${u.banned ? 'btn-soft' : 'btn-danger'}" type="button" id="bnBtn">${u.banned ? 'ปลดระงับบัญชี' : 'ระงับบัญชี'}</button></div><div id="uMsg" style="margin-top:12px"></div>`);
     const send = (body, after) => async function () {
       await busy(this, async () => {
@@ -175,6 +176,7 @@
     $('#gpBtn', b).addEventListener('click', send(() => ({ action: 'giveProduct', productId: $('#gProd', b).value })));
     $('#rsBtn', b).addEventListener('click', function () { if (confirm('สร้างรหัสผ่านชั่วคราวใหม่ให้สมาชิกคนนี้? รหัสเดิมจะใช้ไม่ได้')) send(() => ({ action: 'reset' })).call(this); });
     $('#bnBtn', b).addEventListener('click', send(() => ({ action: u.banned ? 'unban' : 'ban' })));
+    const slb = $('#slBtn', b); if (slb) slb.addEventListener('click', send(() => ({ action: u.seller.locked ? 'unlockSeller' : 'lockSeller' })));
     $$('[data-take]', b).forEach((t) => t.addEventListener('click', send(() => ({ action: 'takeProduct', productId: t.dataset.take }))));
   }
 
@@ -298,14 +300,29 @@
       <div class="two"><label class="field">รหัส (a-z, 0-9, -)<input data-k="id" value="${esc(p.id)}" maxlength="20" required></label><label class="field">ชื่อแพ็กเกจ<input data-k="name" value="${esc(p.name)}" maxlength="40" required></label></div>
       <div class="two"><label class="field">ราคา (บาท)<input data-k="price" type="number" min="0" value="${esc(p.price)}" required></label><label class="field">จำนวนวัน (0 = ตลอดชีพ)<input data-k="days" type="number" min="0" step="1" value="${esc(p.days)}" required></label></div>
       <div class="two"><label class="field">ระดับสิทธิ์<select data-k="level"><option value="1" ${p.level === 1 ? 'selected' : ''}>สมาชิก (โหลดระบบระดับสมาชิก)</option><option value="2" ${p.level === 2 ? 'selected' : ''}>VIP (โหลดได้ทุกระบบ)</option></select></label><label class="field">ป้ายกำกับ (เช่น คุ้มที่สุด)<input data-k="badge" value="${esc(p.badge)}" maxlength="20"></label></div>
+      <div class="two"><label class="field">โพสขายได้ต่อเดือน (0 = ไม่จำกัด)<input data-k="postLimit" type="number" min="0" value="${esc(p.postLimit == null ? (p.level === 2 ? 0 : 6) : p.postLimit)}"></label><label class="field">ซื้อ/ดาวน์โหลดได้ต่อเดือน (0 = ไม่จำกัด)<input data-k="buyLimit" type="number" min="0" value="${esc(p.buyLimit == null ? (p.level === 2 ? 0 : 6) : p.buyLimit)}"></label></div>
       <label class="field">สิทธิ์ที่ได้ (1 บรรทัด = 1 ข้อ)<textarea data-k="perks">${esc((p.perks || []).join('\n'))}</textarea></label>
       <div><button class="btn btn-danger btn-sm" type="button" data-rmplan>ลบแพ็กเกจนี้</button></div></div>`;
   }
   function readPlans() {
     return $$('[data-plan]').map((el) => {
       const g = (k) => el.querySelector('[data-k=' + k + ']').value;
-      return { id: g('id'), name: g('name'), price: Number(g('price')), days: Number(g('days')), level: Number(g('level')), badge: g('badge'), perks: g('perks').split('\n') };
+      return { id: g('id'), name: g('name'), price: Number(g('price')), days: Number(g('days')), level: Number(g('level')), badge: g('badge'), postLimit: Number(g('postLimit')), buyLimit: Number(g('buyLimit')), perks: g('perks').split('\n') };
     });
+  }
+
+  /* ---------- ตลาดผู้ขาย ---------- */
+  async function tMarket(pane) {
+    const [iv, sp] = await Promise.all([A('/admin/invoices'), A('/admin/sellerposts')]);
+    pane.innerHTML = `<div class="box"><h2>บิลค่าธรรมเนียมผู้ขาย</h2>
+      <div class="row" style="margin-bottom:10px"><button class="btn btn-soft btn-sm" type="button" data-mk="bill">ออกบิล/ตรวจค้างชำระตอนนี้</button></div>
+      ${iv.invoices.length ? `<div class="list">${iv.invoices.map((v) => `<div class="li"><div class="grow"><div class="t">${esc(v.name)} • ${esc(v.month)}</div><div class="s">${esc(v.email)} • ยอดขาย ฿${money(v.sales)} (${v.count}) • ค่าธรรมเนียม ฿${money(v.fee)} • ครบกำหนด ${esc(fmtDate(v.dueAt))}</div></div>
+        <span class="tag ${v.status === 'paid' ? 'tag-ok' : 'tag-bad'}">${v.status === 'paid' ? 'ชำระแล้ว' : 'ค้างชำระ'}</span>${v.locked ? '<span class="tag tag-bad">ถูกล็อก</span>' : ''}</div>`).join('')}</div>` : '<div class="empty">ยังไม่มีบิล</div>'}
+      <p class="hint">ผู้ขายชำระบิลผ่านออเดอร์ประเภท "ค่าธรรมเนียมผู้ขาย" ในแท็บออเดอร์ เมื่ออนุมัติ ระบบจะปลดล็อกให้อัตโนมัติ</p></div>
+      <div class="box" style="margin-top:20px"><h2>โพสของผู้ขาย (${sp.posts.length})</h2>
+      ${sp.posts.length ? `<div class="list">${sp.posts.map((p) => `<div class="li"><div class="grow"><div class="t">${esc(p.title)} <span class="tag ${p.status === 'published' ? 'tag-ok' : 'tag-mute'}">${p.status === 'published' ? 'แสดงอยู่' : 'ซ่อน'}</span>${p.reports ? ` <span class="tag tag-bad">ถูกรายงาน ${p.reports}</span>` : ''}</div>
+        <div class="s">${esc(p.ownerName)} • ${esc(p.ownerEmail)} • ${p.priceNum ? '฿' + money(p.priceNum) : 'ฟรี'} • ${esc(fmtDate(p.created_at))}</div></div>
+        <div class="acts"><button class="btn btn-ghost btn-sm" type="button" data-mk="${p.status === 'published' ? 'hide' : 'show'}:${esc(p.id)}">${p.status === 'published' ? 'ซ่อน' : 'แสดง'}</button><button class="btn btn-danger btn-sm" type="button" data-mk="delete:${esc(p.id)}">ลบ</button></div></div>`).join('')}</div>` : '<div class="empty">ยังไม่มีโพสจากผู้ขาย</div>'}</div>`;
   }
 
   /* ---------- ตั้งค่า ---------- */
@@ -323,6 +340,11 @@
       ${row('promptpayId', 'เลขพร้อมเพย์ (เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/เลขนิติบุคคล 13 หลัก)', 'inputmode="numeric"')}
       <div class="two">${row('accountName', 'ชื่อบัญชี (แสดงให้ผู้โอนตรวจสอบ)')}${row('bankInfo', 'บัญชีธนาคารสำรอง (ถ้ามี)')}</div>
       <p class="hint">ตรวจเลขพร้อมเพย์ให้ถูกต้อง เพราะเงินจากลูกค้าจะเข้าบัญชีนี้ทันที</p>
+      <div class="sep"></div><h2>ตลาดผู้ขาย: ค่าธรรมเนียมและโควตา</h2>
+      <div class="two">${row('feeFree', 'ค่าธรรมเนียมผู้ขาย ไม่สมัครสมาชิก (% ของยอดขาย)', 'type="number" min="0" max="30" step="0.5"')}${row('feeL1', 'ค่าธรรมเนียม สมาชิกรายเดือน (%)', 'type="number" min="0" max="30" step="0.5"')}</div>
+      <div class="two">${row('feeL2', 'ค่าธรรมเนียม VIP (%)', 'type="number" min="0" max="30" step="0.5"')}${row('lockDays', 'ล็อกบัญชีผู้ขายเมื่อบิลค้างเกิน (วัน, 7–60)', 'type="number" min="7" max="60"')}</div>
+      <div class="two">${row('freePosts', 'ผู้ไม่สมัคร: โพสขายได้ต่อเดือน', 'type="number" min="0"')}${row('freeBuys', 'ผู้ไม่สมัคร: ซื้อ/ดาวน์โหลดได้ต่อเดือน', 'type="number" min="0"')}</div>
+      <p class="hint">ผู้ซื้อจ่ายเงินตรงถึงผู้ขาย ระบบคิดค่าธรรมเนียมจากยอดที่ผู้ขายกดยืนยันว่าได้รับเงิน และออกบิลวันที่ 1 ของเดือนถัดไป</p>
       <div class="sep"></div><h2>ภาษา</h2>
       <label class="field">ภาษาตั้งต้นของเว็บ<select name="defaultLang">${[['th','ไทย'],['en','English'],['zh','简体中文'],['zh-TW','繁體中文 (台灣)'],['zh-HK','繁體中文 (香港)'],['ko','한국어'],['ja','日本語'],['lo','ລາວ'],['vi','Tiếng Việt'],['my','မြန်မာ'],['ms','Bahasa Melayu (Malaysia)'],['en-SG','English (Singapore)'],['de','Deutsch'],['pl','Polski']].map(([v, n]) => `<option value="${v}" ${(s.defaultLang || 'th') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <p class="hint">ลูกค้าเลือกภาษาเองได้ที่มุมซ้ายบน ถ้าเบราว์เซอร์ของลูกค้าใช้ภาษาที่เรารองรับ เว็บจะเปิดเป็นภาษานั้นก่อน ภาษาตั้งต้นนี้ใช้กับคนที่เบราว์เซอร์ใช้ภาษาอื่น ข้อความที่คุณพิมพ์เอง (ชื่อสินค้า คำอธิบาย แพ็กเกจ) จะแสดงตามที่พิมพ์ ไม่ถูกแปลอัตโนมัติ</p>
@@ -358,6 +380,18 @@
     if (ed) { prodForm(st.data.products.find((p) => p.id === ed.dataset.edit)); return; }
     const mv = t.closest('[data-mv]');
     if (mv) { const [id, d] = mv.dataset.mv.split('|'); moveProd(id, +d).catch((x) => toast(x.message, true)); return; }
+    const mk = t.closest('[data-mk]');
+    if (mk) {
+      const [a, id] = mk.dataset.mk.split(':');
+      (async () => {
+        try {
+          if (a === 'bill') { const r = await A('/admin/billing/run', { method: 'POST', json: {} }); toast(`ออกบิลใหม่ ${r.issued} ใบ • ล็อกบัญชี ${r.locked} ราย`); }
+          else { if (a === 'delete' && !confirm('ลบโพสนี้ถาวร?')) return; await A('/admin/sellerpost', { method: 'POST', json: { id, action: a } }); }
+          render();
+        } catch (ex) { toast(ex.message, true); }
+      })();
+      return;
+    }
     const act = t.closest('[data-act]');
     if (act) {
       if (act.dataset.act === 'reload') render();

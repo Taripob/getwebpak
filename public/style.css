@@ -356,3 +356,56 @@ html[lang="lo"] body{line-height:1.8}
   .hand::after{display:none}
   .scribble path{stroke-dashoffset:0!important;animation:none!important}
 }
+
+/* ---------- โลโก้เคลื่อนไหว ---------- */
+.brand{gap:8px}
+.lg{position:relative;display:inline-block;width:40px;height:34px;flex:none}
+.lg-g{position:absolute;left:0;bottom:0;width:34px;height:auto;animation:lgIn .8s cubic-bezier(.2,.9,.3,1.2) both,lgFloat 5s ease-in-out 1s infinite}
+.lg-s{position:absolute;display:block;background:#1E8CFF;border-radius:2px;opacity:0;animation:lgSq 3.2s ease-in-out infinite}
+.lg-s.s1{width:6px;height:6px;right:5px;top:0;animation-delay:.9s}
+.lg-s.s2{width:5px;height:5px;right:0;top:3px;background:#12B5FF;animation-delay:1.15s}
+.lg-s.s3{width:7px;height:7px;right:0;top:10px;background:#2F6BFF;animation-delay:1.4s}
+.lg-s.s4{width:3px;height:3px;right:8px;top:11px;animation-delay:1.65s}
+.lg-w{display:flex;flex-direction:column;line-height:1;gap:3px}
+.lg-n{font:700 22px/1 var(--f-head);letter-spacing:-.03em}
+.lg-n b{font-weight:700;color:#0B1F4A}
+.lg-n b.pk{color:#1E6BFF}
+.lg-n b{display:inline-block;clip-path:inset(0 100% 0 0);animation:lgWipe .7s ease-out .35s forwards}
+.lg-n b.pk{animation-delay:.85s}
+.lg-c{font:600 7.5px/1 var(--f-body);letter-spacing:.22em;color:#555;font-style:normal;white-space:nowrap;clip-path:inset(0 100% 0 0);animation:lgWipe 1s steps(22,end) 1.3s forwards}
+@keyframes lgIn{from{opacity:0;transform:scale(.4) rotate(-25deg)}to{opacity:1;transform:none}}
+@keyframes lgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes lgSq{0%,12%{opacity:0;transform:translate(-4px,4px) scale(.4)}30%,70%{opacity:1;transform:none}88%,100%{opacity:0;transform:translate(3px,-3px) scale(.6)}}
+@keyframes lgWipe{to{clip-path:inset(0 0 0 0)}}
+@media (max-width:420px){.lg-c{letter-spacing:.12em;font-size:6.5px}.lg-n{font-size:19px}}
+@media (prefers-reduced-motion:reduce){.lg-g,.lg-s,.lg-n b,.lg-c{animation:none!important;clip-path:none;opacity:1}.lg-s{opacity:1}}
+
+/* ---------- ค้นหา ---------- */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.search{display:flex;gap:10px;max-width:720px;margin:0 auto 14px}
+.search input{flex:1;min-width:0;min-height:50px;padding:10px 18px;border:1.5px solid var(--line);border-radius:var(--r-ctl);font:inherit;background:#fff;color:var(--ink)}
+.search input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.ideas{justify-content:center;margin-bottom:18px}
+#resMsg{text-align:center;margin-bottom:14px}
+.sub{font-size:20px;margin:18px 0 4px}
+.feat-grid{margin-bottom:10px}
+.by{font-size:13px;color:var(--brand-d);margin-bottom:2px}
+.link-btn{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;margin-top:8px;padding:4px 0}
+.sell-cta{background:linear-gradient(120deg,#0B1F4A,#1E44D8);color:#fff}
+.sell-in{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.sell-in h2{color:#fff}.sell-in p{color:#dbe6ff;max-width:40em;margin-top:8px}
+@media (max-width:520px){.search{flex-direction:column}}
+
+/* ---------- หน้าผู้ขาย ---------- */
+.sx-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:18px}
+.meter{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.meter i{display:block;height:100%;background:var(--brand);border-radius:6px}
+.warnbox{background:var(--bad-soft);color:var(--bad);border-radius:var(--r-ctl);padding:12px 16px;font-weight:600;margin-bottom:16px}
+.imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.imgs .im{position:relative;width:84px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.imgs .im img{width:100%;height:100%;object-fit:cover}
+.imgs .im button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.55}
+.chk input{margin-top:5px;width:18px;height:18px;flex:none}
+.lg-w{flex:none}.lg-n{white-space:nowrap}
+@media (max-width:480px){.brand{gap:6px}.lang select{max-width:78px;padding-left:30px;padding-right:20px;text-overflow:ellipsis}.nav-r .btn-sm{padding:8px 12px;min-height:40px;white-space:nowrap}.lg{width:36px}.lg-g{width:30px}.lg-n{font-size:18px}.lg-c{font-size:6px;letter-spacing:.14em}}

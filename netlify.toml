@@ -15,6 +15,11 @@
   to = "/member.html"
   status = 200
 
+[[redirects]]
+  from = "/sell"
+  to = "/sell.html"
+  status = 200
+
 [[headers]]
   for = "/*"
   [headers.values]
@@ -29,6 +34,11 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
+
+[[headers]]
+  for = "/sell*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
 
 [[headers]]
   for = "/member*"

@@ -65,6 +65,9 @@
         <div class="panel stack"><div><b>${esc(T('m.more'))}</b><p class="muted sm">${esc(T('m.more2'))}</p></div>
           <a class="btn btn-primary" href="/#plans">${esc(T('n.p'))}</a></div>
       </div>
+      ${me.quota ? `<section class="panel"><h2>${esc(T('q.t'))}</h2><p>${esc(T('q.buy', { u: me.quota.buys.used, l: me.quota.buys.limit === null ? T('q.unl') : me.quota.buys.limit }))}</p>
+        <p>${esc(T('q.post', { u: me.quota.posts.used, l: me.quota.posts.limit === null ? T('q.unl') : me.quota.posts.limit }))}</p>
+        <a class="btn btn-soft btn-sm" style="margin-top:10px" href="/sell">${esc(T('q.sell'))}</a></section>` : ''}
       <section class="panel" id="dl"><h2>${esc(T('m.dl'))}</h2>
         ${me.downloads.length ? `<div class="list">${me.downloads.map(dlRow).join('')}</div>` : `<div class="empty">${esc(T('m.nodl'))}</div>`}
         <details style="margin-top:16px"><summary class="sm" style="cursor:pointer;font-weight:600">${esc(T('m.gt'))}</summary>
@@ -161,7 +164,6 @@
     try {
       const d = await U.pub();
       settings = d.settings;
-      $('#brandName').textContent = settings.siteName;
       Shield.set(settings.shield !== 'off');
       I18n.useDefault(settings.defaultLang);
     } catch (e) { /* ใช้ค่าเริ่มต้น */ }
