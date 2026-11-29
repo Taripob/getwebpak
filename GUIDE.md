@@ -98,3 +98,14 @@ SiteDrop, Webzaa, Dropweb, Pakweb, Siteny, Webkub, Launchly, Zipsite, Webpak, Ki
 
 **ทำมือถือหาย:** Netlify > Environment variables เพิ่ม `ADMIN_DISABLE_2FA` = `1` แล้ว Deploy ใหม่ → เข้าหลังร้านด้วยรหัสผ่าน ตั้ง 2FA ใหม่ → ลบตัวแปรนี้แล้ว Deploy อีกครั้ง
 **ข้อจำกัด:** ถ้ารหัสผ่านรั่วและไม่ได้เปิด 2FA ผู้อื่นเข้าได้ ดังนั้นควรเปิด 2FA ทันที
+
+## 12. สมัคร/เข้าสู่ระบบด้วยบัญชี Google (ฟรี ไม่ต้องใช้บัตรเครดิต)
+ปุ่ม "Continue with Google" จะโผล่ในหน้าสมัคร/เข้าสู่ระบบ **เฉพาะเมื่อคุณตั้งค่า Client ID แล้ว** (ยังไม่ตั้ง = ไม่โผล่ ไม่มีผลต่อเว็บ)
+1. เข้า console.cloud.google.com ด้วยบัญชี Google > สร้างโปรเจกต์ใหม่ (ชื่ออะไรก็ได้)
+2. เมนู APIs & Services > OAuth consent screen > User type: External > ใส่ชื่อแอป (getwebpak), อีเมลซัพพอร์ต, อีเมลผู้พัฒนา > Save (ขอแค่ email/profile ไม่ต้องส่งตรวจสอบ) แล้วกด Publish app เป็น In production
+3. Credentials > Create credentials > OAuth client ID > Application type: Web application
+   - Authorized JavaScript origins: เพิ่ม `https://getwebpak.netlify.app` (และ `https://getwebpak.com`, `https://www.getwebpak.com` เมื่อมีโดเมน)
+   - ไม่ต้องใส่ Redirect URI
+4. คัดลอก Client ID (ลงท้ายด้วย `.apps.googleusercontent.com`)
+5. Netlify > Site configuration > Environment variables > เพิ่ม `GOOGLE_CLIENT_ID` = Client ID นั้น > Deploys > Trigger deploy
+**การทำงาน:** ระบบตรวจ token กับ Google ฝั่งเซิร์ฟเวอร์ (ตรวจ aud/iss/วันหมดอายุ/อีเมลที่ Google ยืนยันแล้ว) ถ้าอีเมลนี้มีบัญชีอยู่แล้วจะเข้าบัญชีเดิม ถ้าไม่มีจะสร้างให้ใหม่ ผู้ใช้ที่สมัครด้วย Google จะยังไม่มีรหัสผ่าน (ใช้ปุ่ม Google เข้าเสมอ) และกรอกวันเกิด/โทร/LINE เพิ่มได้ที่หน้าสมาชิก

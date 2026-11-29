@@ -519,3 +519,8 @@ html[lang="lo"] body{line-height:1.8}
 .pop.still .pop-logo{transform:scale(1.55)!important}
 @media (max-width:420px){.pop-hd{height:170px}.pop-logo{transform:scale(1.4)}.pop-b{padding:16px 18px 18px}}
 @media (prefers-reduced-motion:reduce){.pop-bg,.pop-bg.out,.pop-bg.out .pop{animation:none;opacity:1}}
+
+.gbox{margin-top:16px;display:grid;gap:12px;justify-items:center}
+.gor{display:flex;align-items:center;gap:12px;width:100%;color:var(--muted);font-size:13px}
+.gor::before,.gor::after{content:"";flex:1;height:1px;background:var(--line)}
+.gbtn{min-height:44px;color-scheme:light}

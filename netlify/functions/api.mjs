@@ -600,7 +600,7 @@ export default async (req, context) => {
     if (m === "GET" && path === "/public") {
       const [settings, plans, adminP, sellerP] = await Promise.all([loadSettings(), loadPlans(), loadProducts(), loadSellerProducts()]);
       const list = await buildListing(plans, adminP, sellerP, now);
-      return json({ settings, plans, ...list }, 200, { "Cache-Control": "public, max-age=0, must-revalidate" });
+      return json({ settings, plans, ...list, googleClientId: process.env.GOOGLE_CLIENT_ID || "" }, 200, { "Cache-Control": "public, max-age=0, must-revalidate" });
     }
 
     if (m === "GET" && path.startsWith("/img/")) {
@@ -671,6 +671,43 @@ export default async (req, context) => {
         await D().setJSON(emailKey(email), { id });
         await throttleHit(ip, "reg", HOUR);
         return json({ token: memberToken(u), user: pubUser(u) });
+      }
+
+      /* สมัคร/เข้าสู่ระบบด้วยบัญชี Google (ตรวจ ID token กับ Google แล้วใช้อีเมลที่ Google ยืนยันแล้ว) */
+      if (m === "POST" && path === "/member/google") {
+        const cid = String(process.env.GOOGLE_CLIENT_ID || "");
+        if (!cid) throw new HttpError(400, "ยังไม่เปิดใช้การเข้าสู่ระบบด้วย Google");
+        await throttleCheck(ip, "goog", 20, 10 * MIN);
+        const b = await readJson(req);
+        const cred = String(b.credential || "");
+        const bad = async () => { await throttleHit(ip, "goog", 10 * MIN); throw new HttpError(401, "ยืนยันบัญชี Google ไม่สำเร็จ กรุณาลองใหม่"); };
+        if (cred.length < 20 || cred.length > 4000) await bad();
+        let t = null;
+        try {
+          const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(cred));
+          if (r.ok) t = await r.json();
+        } catch { t = null; }
+        const verified = t && (t.email_verified === true || t.email_verified === "true");
+        const issOk = t && (t.iss === "accounts.google.com" || t.iss === "https://accounts.google.com");
+        if (!t || t.aud !== cid || !issOk || !verified || !(Number(t.exp) * 1000 > now) || !EMAIL_RE.test(normEmail(t.email))) await bad();
+        const email = normEmail(t.email);
+        const idx = await D().get(emailKey(email), { type: "json" });
+        let u = idx ? await D().get("u/" + idx.id, { type: "json" }) : null;
+        if (u) {
+          if (u.banned) throw new HttpError(403, "บัญชีนี้ถูกระงับ กรุณาติดต่อผู้ดูแล");
+          if (u.google && u.google !== t.sub) await bad();
+          if (!u.google) { u.google = String(t.sub); await D().setJSON("u/" + u.id, u); }
+        } else {
+          const id = crypto.randomUUID();
+          const salt = newSalt();
+          u = {
+            id, email, name: clean(t.name, 80) || email.split("@")[0], phone: "", line: "", birth: "", google: String(t.sub),
+            salt, hash: scrypt(crypto.randomBytes(24).toString("hex"), salt), createdAt: now, level: 0, expiresAt: 0, planId: "", owned: [], banned: false,
+          };
+          await D().setJSON("u/" + id, u);
+          await D().setJSON(emailKey(email), { id });
+        }
+        return json({ token: memberToken(u), user: pubUser(u), created: !idx });
       }
 
       if (m === "POST" && path === "/member/login") {

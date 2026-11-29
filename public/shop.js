@@ -52,6 +52,7 @@
           <button class="btn btn-primary btn-block" type="submit" data-i18n="a.cr"></button>
           <p class="hint center" data-i18n="a.fr"></p>
         </form>
+        <div class="gbox" id="gBox" hidden><div class="gor"><span data-i18n="a.or"></span></div><div id="gBtn" class="gbtn"></div></div>
       </div>`;
     document.body.appendChild(m);
     I18n.apply(m);
@@ -85,7 +86,37 @@
     });
     submit(m.querySelector('#loginF'), '/member/login');
     submit(m.querySelector('#regF'), '/member/register');
+    initGoogle(m, settle);
     return m;
+  }
+
+  /* ปุ่ม Google (แสดงเมื่อแอดมินตั้งค่า GOOGLE_CLIENT_ID ใน Netlify แล้วเท่านั้น) */
+  let gsiP = null;
+  const loadGsi = () => gsiP || (gsiP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = res; s.onerror = () => { gsiP = null; rej(new Error('gsi')); };
+    document.head.appendChild(s);
+  }));
+  async function initGoogle(m, settle) {
+    let id = '';
+    try { id = (await U.pub()).googleClientId || ''; } catch (e) { return; }
+    if (!id) return;
+    try { await loadGsi(); } catch (e) { return; }
+    const box = m.querySelector('#gBox');
+    google.accounts.id.initialize({
+      client_id: id,
+      callback: async (resp) => {
+        try {
+          const r = await api('/member/google', { method: 'POST', json: { credential: resp.credential } });
+          U.setToken('member', r.token);
+          cache = null; closeM(m); emit(); settle(true);
+          toast(T('a.hi', { n: r.user.name }));
+        } catch (ex) { toast(ex.message, true); }
+      },
+    });
+    google.accounts.id.renderButton(m.querySelector('#gBtn'), { theme: 'outline', size: 'large', width: 300, text: 'continue_with', shape: 'pill', locale: document.documentElement.lang || 'th' });
+    box.hidden = false;
   }
 
   function setMode(mode) {
