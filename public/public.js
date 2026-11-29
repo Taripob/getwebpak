@@ -49,7 +49,7 @@
     const box = $('#greet');
     if (!st.me) { box.hidden = true; return; }
     const u = st.me.user;
-    $('#greetT').textContent = T('g.f', { g: T(greetKey(new Date().getHours())), n: u.name });
+    U.handwrite($('#greetT'), T('g.f', { g: T(greetKey(new Date().getHours())), n: u.name }));
     $('#greetS').textContent = statusLine(u);
     const b = $('#greetB');
     b.hidden = !isBirthday(u);

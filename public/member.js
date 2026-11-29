@@ -5,6 +5,7 @@
   const app = $('#app');
   let settings = {};
   let me = null;
+  let lastGreet = '';
 
   const STATUS = { pending: ['tag-warn', 'st.p'], approved: ['tag-ok', 'st.a'], rejected: ['tag-bad', 'st.r'], cancelled: ['tag-mute', 'st.c'] };
 
@@ -56,7 +57,7 @@
     document.title = u.name + ' — ' + T('m.t');
     const today = new Date().toISOString().slice(0, 10);
     app.innerHTML = `
-      <h1>${esc(g)}</h1>
+      <div class="hw-box"><h1 id="memHi"></h1></div>
       <p class="muted wb">${esc(u.email)}</p>
       ${isBirthday(u) ? `<p class="birthday">${esc(T('g.b'))}</p>` : ''}
       <div class="me-top">
@@ -90,6 +91,8 @@
           <p class="err" role="alert"></p>
           <button class="btn btn-ghost" type="submit">${esc(T('m.pws'))}</button>
         </form></section>`;
+    U.handwrite($('#memHi'), g, g === lastGreet);
+    lastGreet = g;
   }
 
   async function load() {

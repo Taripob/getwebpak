@@ -101,5 +101,19 @@
     window.open('https://line.me/R/oaMessage/' + encodeURIComponent(lineId(s)) + '/?' + encodeURIComponent(text || 'สนใจสอบถามครับ/ค่ะ'), '_blank', 'noopener');
   }
 
-  window.U = { $, $$, esc, money, fmtDate, fmtDT, fmtSize, token, setToken, toast, api, pub, openM, closeM, resizeImage, watermark, lineId, openLine };
+  /* เขียนข้อความแบบตัวเขียนมือ: เล่นแอนิเมชันใหม่เฉพาะเมื่อข้อความเปลี่ยน */
+  function handwrite(el, text, instant) {
+    if (!el || (!instant && el.dataset.txt === text)) return;
+    el.dataset.txt = text;
+    el.textContent = '';
+    const s = document.createElement('span');
+    s.className = 'hand' + (instant ? ' done' : '');
+    s.textContent = text;
+    el.appendChild(s);
+    if (instant) return;
+    const box = el.closest('.greet, .hw-box') || el.parentElement;
+    if (box) { box.classList.remove('hw-go'); void box.offsetWidth; box.classList.add('hw-go'); }
+  }
+
+  window.U = { handwrite, $, $$, esc, money, fmtDate, fmtDT, fmtSize, token, setToken, toast, api, pub, openM, closeM, resizeImage, watermark, lineId, openLine };
 })();
