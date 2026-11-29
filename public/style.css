@@ -470,3 +470,6 @@ html[lang="lo"] body{line-height:1.8}
 .link-btn.pv-l{color:var(--brand-d);text-decoration:underline;margin:0;padding:0;font-size:13px;justify-self:start}
 .pvc h2{margin-bottom:8px}.pvc h4{margin:14px 0 4px}.pvc p,.pvc li{font-size:14.5px;color:var(--muted)}.pvc ul{margin-left:18px}
 @media (max-width:520px){.ck{left:10px;right:10px;bottom:calc(86px + env(safe-area-inset-bottom));max-width:none}}
+
+.lang select option{color:#0E1B2E;background:#fff}
+@media (max-width:520px){.nav-r{gap:6px}.lang select{width:42px;max-width:42px;padding:0;color:transparent;text-overflow:clip}.lang-ic{left:12px}}

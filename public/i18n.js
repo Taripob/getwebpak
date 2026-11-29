@@ -553,7 +553,7 @@
   }
 
   function buildSelect() {
-    const nav = document.getElementById('drawerFt') || document.querySelector('.nav-in');
+    const nav = document.querySelector('.nav-r') || document.querySelector('.nav-in');
     if (!nav || document.getElementById('langSel')) return;
     const wrap = document.createElement('label');
     wrap.className = 'lang';
@@ -563,7 +563,7 @@
     sel.innerHTML = LANGS.map((x) => `<option value="${x.c}">${x.l}</option>`).join('');
     sel.addEventListener('change', () => setLang(sel.value, true));
     wrap.appendChild(sel);
-    if (nav.id === 'drawerFt') nav.appendChild(wrap); else nav.insertBefore(wrap, nav.firstChild);
+    nav.insertBefore(wrap, nav.firstChild);
   }
 
   function init() {
