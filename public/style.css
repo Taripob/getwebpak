@@ -298,3 +298,42 @@ body.protect{-webkit-user-select:none;user-select:none;-webkit-touch-callout:non
 body.protect input,body.protect textarea,body.protect .sel{-webkit-user-select:text;user-select:text}
 body.protect img{-webkit-user-drag:none;user-drag:none;pointer-events:auto}
 @media print{html{display:none!important}}
+
+/* ---------- ภาษา / ชื่อลูกค้า / คำทักทาย ---------- */
+html[lang^="zh"] body,html[lang="ja"] body,html[lang="ko"] body,html[lang="lo"] body,html[lang="my"] body{font-family:var(--f-body),'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Hiragino Sans','Yu Gothic','Malgun Gothic','Leelawadee UI','Noto Sans Lao','Myanmar Text','Noto Sans Myanmar',sans-serif}
+html[lang="zh-TW"] body,html[lang="zh-HK"] body{font-family:var(--f-body),'Microsoft JhengHei','PingFang TC','Noto Sans CJK TC',sans-serif}
+html[lang="my"] body{line-height:1.9}
+html[lang="lo"] body{line-height:1.8}
+.lang{position:relative;display:flex;align-items:center;flex:none}
+.lang select{appearance:none;-webkit-appearance:none;height:42px;max-width:150px;padding:0 30px 0 34px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:14px;font-weight:500;cursor:pointer;text-overflow:ellipsis}
+.lang select:hover{border-color:var(--brand)}
+.lang-ic{position:absolute;left:11px;top:50%;width:16px;height:16px;margin-top:-8px;border:1.8px solid var(--muted);border-radius:50%;pointer-events:none}
+.lang-ic::before{content:"";position:absolute;left:50%;top:-1px;bottom:-1px;width:6px;margin-left:-3px;border:1.5px solid var(--muted);border-radius:50%}
+.lang-ic::after{content:"";position:absolute;left:0;right:0;top:50%;height:1.5px;margin-top:-.75px;background:var(--muted)}
+.lang::after{content:"";position:absolute;right:12px;top:50%;margin-top:-5px;width:6px;height:6px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.nav-in{gap:14px}
+.usr{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:6px 8px 6px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;max-width:240px;font-weight:600;font-size:14px}
+.usr:hover{border-color:var(--brand)}
+.usr-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.usr-s{flex:none;padding:2px 10px;border-radius:999px;background:var(--brand-soft);color:var(--brand-d);font-size:12.5px;font-weight:600}
+.usr.vip .usr-s{background:var(--ink);color:#fff}
+@media(max-width:760px){
+  .nav-in{gap:8px}
+  .brand{font-size:18px;gap:7px;min-width:0}
+  .brand #brandName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mark{width:26px;height:26px}
+  .lang select{max-width:96px;padding:0 24px 0 30px;font-size:13px}
+  .lang-ic{left:9px}
+  .lang::after{right:9px}
+  .usr{max-width:150px;padding:5px 6px 5px 10px;gap:5px;font-size:13px}
+  .usr-s{padding:1px 8px;font-size:11.5px}
+  .nav-r .btn-sm{padding:7px 10px}
+}
+@media(max-width:420px){.brand #brandName{display:none}}
+.greet{padding:34px 0 8px;text-align:center;background:linear-gradient(180deg,var(--brand-soft),#fff)}
+.greet h2{font-size:clamp(24px,4.4vw,38px)}
+.greet-s{margin-top:6px;color:var(--muted);font-weight:500}
+.greet-b{display:inline-block;margin-top:12px;padding:8px 18px;border-radius:999px;background:var(--pop-soft);color:#9B1B3A;font-weight:600}
+.greet-a{justify-content:center;margin-top:16px}
+.birthday{display:inline-block;margin:10px 0 0;padding:8px 18px;border-radius:999px;background:var(--pop-soft);color:#9B1B3A;font-weight:600}
+.field small.hint{font-weight:400}

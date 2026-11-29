@@ -124,19 +124,21 @@
   async function tUsers(pane) {
     const r = await A('/admin/users');
     st.users = r.users;
-    pane.innerHTML = `<div class="toolbar"><input class="inp grow" id="uq" type="search" placeholder="ค้นหาชื่อหรืออีเมล" value="${esc(st.q)}" style="max-width:340px"><span class="muted sm">สมาชิก ${st.users.length} คน</span></div><div class="list" id="uList"></div>`;
+    pane.innerHTML = `<div class="toolbar"><input class="inp grow" id="uq" type="search" placeholder="ค้นหาชื่อหรืออีเมล" value="${esc(st.q)}" style="max-width:340px"><button type="button" class="chip${st.bm ? ' on' : ''}" id="bmBtn">เกิดเดือนนี้</button><span class="muted sm">สมาชิก ${st.users.length} คน</span></div><div class="list" id="uList"></div>`;
     drawUsers();
     $('#uq').addEventListener('input', (e) => { st.q = e.target.value; drawUsers(); });
+    $('#bmBtn').addEventListener('click', (e) => { st.bm = !st.bm; e.currentTarget.classList.toggle('on', st.bm); drawUsers(); });
   }
   function userRow(u) {
     const lv = u.level === 2 ? '<span class="tag tag-pop">VIP</span>' : u.level === 1 ? '<span class="tag tag-ok">สมาชิก</span>' : '<span class="tag tag-mute">ทั่วไป</span>';
     return `<div class="li"><div class="grow"><div class="t">${esc(u.name)} ${lv}${u.banned ? ' <span class="tag tag-bad">ถูกระงับ</span>' : ''}</div>
-      <div class="s wb">${esc(u.email)}${u.level ? ' • ' + (u.expiresAt ? 'ถึง ' + fmtDate(u.expiresAt) : 'ตลอดชีพ') : ''} • ซื้อแยก ${u.owned.length} รายการ</div></div>
+      <div class="s wb">${esc(u.email)}${u.level ? ' • ' + (u.expiresAt ? 'ถึง ' + fmtDate(u.expiresAt) : 'ตลอดชีพ') : ''} • ซื้อแยก ${u.owned.length} รายการ${u.birth ? ' • เกิด ' + esc(u.birth.slice(8) + '/' + u.birth.slice(5, 7)) : ''}</div></div>
       <div class="acts"><button class="btn btn-soft btn-sm" type="button" data-user="${esc(u.id)}">จัดการ</button></div></div>`;
   }
   function drawUsers() {
     const q = st.q.trim().toLowerCase();
-    const rows = st.users.filter((u) => !q || (u.name + ' ' + u.email).toLowerCase().includes(q));
+    const mon = String(new Date().getMonth() + 1).padStart(2, '0');
+    const rows = st.users.filter((u) => (!q || (u.name + ' ' + u.email).toLowerCase().includes(q)) && (!st.bm || (u.birth && u.birth.slice(5, 7) === mon)));
     $('#uList').innerHTML = rows.length ? rows.map(userRow).join('') : '<div class="empty">ไม่พบสมาชิก</div>';
   }
   async function openUser(id) {
@@ -146,7 +148,7 @@
     const { plans, products } = st.data;
     const ownedNames = u.owned.map((pid) => { const p = products.find((x) => x.id === pid); return p ? { id: pid, t: p.title } : { id: pid, t: '(รายการที่ลบแล้ว)' }; });
     const b = modal(`<h3 class="mh">${esc(u.name)}</h3>
-      <dl class="kv"><dt>อีเมล</dt><dd class="sel">${esc(u.email)}</dd><dt>โทร</dt><dd>${esc(u.phone || '-')}</dd><dt>LINE</dt><dd>${esc(u.line || '-')}</dd><dt>สมัครเมื่อ</dt><dd>${esc(fmtDate(u.createdAt))}</dd>
+      <dl class="kv"><dt>อีเมล</dt><dd class="sel">${esc(u.email)}</dd><dt>โทร</dt><dd>${esc(u.phone || '-')}</dd><dt>LINE</dt><dd>${esc(u.line || '-')}</dd><dt>วันเกิด</dt><dd>${esc(u.birth ? fmtDate(new Date(u.birth + 'T00:00:00').getTime()) : '-')}</dd><dt>สมัครเมื่อ</dt><dd>${esc(fmtDate(u.createdAt))}</dd>
       <dt>สถานะ</dt><dd>${u.level === 2 ? 'VIP' : u.level === 1 ? 'สมาชิก' : 'ทั่วไป'}${u.level ? ' • ' + (u.expiresAt ? 'ถึง ' + fmtDate(u.expiresAt) : 'ตลอดชีพ') : ''}</dd></dl>
       <div class="sep"></div><h4>เปิดสิทธิ์สมาชิกให้</h4>
       <div class="row" style="margin:8px 0 14px"><select class="inp grow" id="gPlan">${plans.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (฿${money(p.price)})</option>`).join('')}</select>
@@ -321,6 +323,9 @@
       ${row('promptpayId', 'เลขพร้อมเพย์ (เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน/เลขนิติบุคคล 13 หลัก)', 'inputmode="numeric"')}
       <div class="two">${row('accountName', 'ชื่อบัญชี (แสดงให้ผู้โอนตรวจสอบ)')}${row('bankInfo', 'บัญชีธนาคารสำรอง (ถ้ามี)')}</div>
       <p class="hint">ตรวจเลขพร้อมเพย์ให้ถูกต้อง เพราะเงินจากลูกค้าจะเข้าบัญชีนี้ทันที</p>
+      <div class="sep"></div><h2>ภาษา</h2>
+      <label class="field">ภาษาตั้งต้นของเว็บ<select name="defaultLang">${[['th','ไทย'],['en','English'],['zh','简体中文'],['zh-TW','繁體中文 (台灣)'],['zh-HK','繁體中文 (香港)'],['ko','한국어'],['ja','日本語'],['lo','ລາວ'],['vi','Tiếng Việt'],['my','မြန်မာ'],['ms','Bahasa Melayu (Malaysia)'],['en-SG','English (Singapore)'],['de','Deutsch'],['pl','Polski']].map(([v, n]) => `<option value="${v}" ${(s.defaultLang || 'th') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <p class="hint">ลูกค้าเลือกภาษาเองได้ที่มุมซ้ายบน ถ้าเบราว์เซอร์ของลูกค้าใช้ภาษาที่เรารองรับ เว็บจะเปิดเป็นภาษานั้นก่อน ภาษาตั้งต้นนี้ใช้กับคนที่เบราว์เซอร์ใช้ภาษาอื่น ข้อความที่คุณพิมพ์เอง (ชื่อสินค้า คำอธิบาย แพ็กเกจ) จะแสดงตามที่พิมพ์ ไม่ถูกแปลอัตโนมัติ</p>
       <div class="sep"></div><h2>ระบบกันแคปหน้าจอ</h2>
       <label class="field">สถานะ<select name="shield"><option value="on" ${s.shield !== 'off' ? 'selected' : ''}>เปิด (หน้าจอจะดำเมื่อมีการแคปบนคอมพิวเตอร์)</option><option value="off" ${s.shield === 'off' ? 'selected' : ''}>ปิด</option></select></label>
       <p class="hint">ทำงานได้บนคอมพิวเตอร์เป็นหลัก ส่วนมือถือและการถ่ายรูปหน้าจอด้วยกล้องเว็บไม่สามารถป้องกันได้ จึงมีลายน้ำอีเมลสมาชิกช่วยตามรอย</p>

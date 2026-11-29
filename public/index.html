@@ -18,37 +18,45 @@
   <header class="nav">
     <div class="wrap nav-in">
       <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span id="brandName">getwebpak</span></a>
-      <nav class="nav-links" id="navLinks" aria-label="เมนูหลัก">
-        <a href="#works">ผลงาน</a>
-        <a href="#plans">แพ็กเกจสมาชิก</a>
-        <a href="#how">วิธีสั่งซื้อ</a>
-        <a href="#contact">ติดต่อ</a>
+      <nav class="nav-links" id="navLinks" aria-label="Menu">
+        <a href="#works" data-i18n="n.w">ผลงาน</a>
+        <a href="#plans" data-i18n="n.p">แพ็กเกจสมาชิก</a>
+        <a href="#how" data-i18n="n.h">วิธีสั่งซื้อ</a>
+        <a href="#contact" data-i18n="n.k">ติดต่อ</a>
       </nav>
       <div class="nav-r">
-        <a class="btn btn-soft btn-sm" id="navAcc" href="/member" data-auth="login">เข้าสู่ระบบ</a>
-        <button class="burger" id="burger" type="button" aria-label="เปิดเมนู" aria-expanded="false"><span></span></button>
+        <a class="btn btn-soft btn-sm" id="navAcc" href="/member" data-auth="login" data-i18n="n.in">เข้าสู่ระบบ</a>
+        <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span></button>
       </div>
     </div>
   </header>
 
   <main>
+    <section class="greet" id="greet" hidden aria-live="polite">
+      <div class="wrap">
+        <h2 id="greetT"></h2>
+        <p class="greet-s" id="greetS"></p>
+        <p class="greet-b" id="greetB" hidden></p>
+        <div class="row greet-a"><a class="btn btn-primary" href="#works" data-i18n="h.b1">ดูตัวอย่างผลงาน</a><a class="btn btn-ghost" href="/member" data-i18n="m.t">บัญชีของฉัน</a></div>
+      </div>
+    </section>
     <section class="hero" id="top">
       <div class="wrap hero-in">
         <div>
-          <h1 id="heroTitle">เว็บพร้อมใช้ ซื้อแล้วโหลดไปใช้ได้เลย</h1>
-          <p class="lead" id="heroSub"></p>
+          <h1 id="heroTitle" data-i18n="h.t">เว็บพร้อมใช้ ซื้อแล้วโหลดไปใช้ได้เลย</h1>
+          <p class="lead" id="heroSub" data-i18n="h.s"></p>
           <div class="row">
-            <a class="btn btn-primary" href="#works">ดูตัวอย่างผลงาน</a>
-            <a class="btn btn-ghost" href="#plans">ดูแพ็กเกจสมาชิก</a>
+            <a class="btn btn-primary" href="#works" data-i18n="h.b1">ดูตัวอย่างผลงาน</a>
+            <a class="btn btn-ghost" href="#plans" data-i18n="h.b2">ดูแพ็กเกจสมาชิก</a>
           </div>
           <ul class="trust">
-            <li>ดูหน้าตาและการทำงานจริงก่อนซื้อ</li>
-            <li>จ่ายผ่าน PromptPay โหลดได้ทันทีที่อนุมัติ</li>
-            <li>มีทีมช่วยแนะนำการติดตั้งทาง LINE</li>
+            <li data-i18n="h.k1">ดูหน้าตาและการทำงานจริงก่อนซื้อ</li>
+            <li data-i18n="h.k2">จ่ายผ่าน PromptPay โหลดได้ทันทีที่อนุมัติ</li>
+            <li data-i18n="h.k3">มีทีมช่วยแนะนำการติดตั้งทาง LINE</li>
           </ul>
         </div>
         <div class="pv" aria-hidden="true">
-          <div class="pv-bar"><i></i><i></i><i></i><span>ตัวอย่างการทำงาน</span></div>
+          <div class="pv-bar"><i></i><i></i><i></i><span data-i18n="h.pv">ตัวอย่างการทำงาน</span></div>
           <div class="pv-vp">
             <div class="pv-track" id="pvTrack">
               <div class="pv-sk"><i style="width:55%"></i><i style="width:90%"></i><div class="g"><i class="b"></i><i class="b"></i><i class="b"></i></div><i style="width:75%"></i><i class="c"></i></div>
@@ -61,8 +69,8 @@
     <section class="sec" id="works">
       <div class="wrap">
         <div class="sec-head">
-          <h2>ผลงานเว็บไซต์และระบบ</h2>
-          <p>เลือกดูหน้าตาและการทำงานจริงของแต่ละระบบ แตะที่การ์ดเพื่อเลื่อนดูภาพตัวอย่างทั้งหมด</p>
+          <h2 data-i18n="w.t">ผลงานเว็บไซต์และระบบ</h2>
+          <p data-i18n="w.s">เลือกดูหน้าตาและการทำงานจริงของแต่ละระบบ แตะที่การ์ดเพื่อเลื่อนดูภาพตัวอย่างทั้งหมด</p>
         </div>
         <div class="chips" id="chips"></div>
         <div class="grid" id="grid"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div>
@@ -73,32 +81,32 @@
     <section class="sec alt" id="plans">
       <div class="wrap">
         <div class="sec-head">
-          <h2>สมัครสมาชิกเพื่อโหลดแพ็กเกจ</h2>
-          <p>สมัครครั้งเดียว โหลดแพ็กเกจที่เปิดให้สมาชิกได้ไม่จำกัด ไม่อยากสมัครก็ซื้อแยกเป็นชิ้นได้จากหน้าผลงาน</p>
+          <h2 data-i18n="pl.t">สมัครสมาชิกเพื่อโหลดแพ็กเกจ</h2>
+          <p data-i18n="pl.s">สมัครครั้งเดียว โหลดแพ็กเกจที่เปิดให้สมาชิกได้ไม่จำกัด ไม่อยากสมัครก็ซื้อแยกเป็นชิ้นได้จากหน้าผลงาน</p>
         </div>
         <div class="plans" id="planGrid"></div>
-        <p class="plan-note">ชำระผ่าน PromptPay แล้วแนบสลิป ทีมงานตรวจสอบและเปิดสิทธิ์ให้ตามปกติภายในวันเดียวกัน</p>
+        <p class="plan-note" data-i18n="pl.note">ชำระผ่าน PromptPay แล้วแนบสลิป ทีมงานตรวจสอบและเปิดสิทธิ์ให้ตามปกติภายในวันเดียวกัน</p>
       </div>
     </section>
 
     <section class="sec" id="how">
       <div class="wrap">
-        <div class="sec-head"><h2>วิธีสั่งซื้อ</h2></div>
+        <div class="sec-head"><h2 data-i18n="o.t">วิธีสั่งซื้อ</h2></div>
         <ol class="steps">
-          <li><h3>เลือกระบบหรือแพ็กเกจ</h3><p>ดูตัวอย่างหน้าตาและฟีเจอร์ แล้วกดซื้อหรือสมัครสมาชิก</p></li>
-          <li><h3>จ่ายผ่าน PromptPay</h3><p>สแกน QR ที่มียอดเงินให้แล้ว โอนเสร็จแนบสลิปในหน้าเดียวกัน</p></li>
-          <li><h3>โหลดไปใช้งาน</h3><p>อนุมัติแล้วกดดาวน์โหลดที่หน้าสมาชิก ติดขัดตรงไหนทักไลน์ได้เลย</p></li>
+          <li><h3 data-i18n="o.1t">เลือกระบบหรือแพ็กเกจ</h3><p data-i18n="o.1p">ดูตัวอย่างหน้าตาและฟีเจอร์ แล้วกดซื้อหรือสมัครสมาชิก</p></li>
+          <li><h3 data-i18n="o.2t">จ่ายผ่าน PromptPay</h3><p data-i18n="o.2p">สแกน QR ที่มียอดเงินให้แล้ว โอนเสร็จแนบสลิปในหน้าเดียวกัน</p></li>
+          <li><h3 data-i18n="o.3t">โหลดไปใช้งาน</h3><p data-i18n="o.3p">อนุมัติแล้วกดดาวน์โหลดที่หน้าสมาชิก ติดขัดตรงไหนทักไลน์ได้เลย</p></li>
         </ol>
       </div>
     </section>
 
     <section class="sec alt" id="contact">
       <div class="wrap">
-        <div class="sec-head"><h2>ติดต่อเรา</h2></div>
+        <div class="sec-head"><h2 data-i18n="k.t">ติดต่อเรา</h2></div>
         <div class="contacts">
-          <a class="ccard" id="ctPhone" href="tel:0961450496"><small>โทรศัพท์</small><b class="sel" id="ctPhoneT">096-1450496</b></a>
-          <a class="ccard" id="ctMail" href="mailto:taripobwork@gmail.com"><small>อีเมล</small><b class="sel" id="ctMailT">taripobwork@gmail.com</b></a>
-          <a class="ccard" href="#" data-line="สนใจสอบถามเว็บไซต์ครับ/ค่ะ"><small>LINE ID แตะเพื่อแอด</small><b class="sel" id="ctLineT">@138xfjpp</b></a>
+          <a class="ccard" id="ctPhone" href="tel:0961450496"><small data-i18n="k.ph">โทรศัพท์</small><b class="sel" id="ctPhoneT">096-1450496</b></a>
+          <a class="ccard" id="ctMail" href="mailto:taripobwork@gmail.com"><small data-i18n="k.em">อีเมล</small><b class="sel" id="ctMailT">taripobwork@gmail.com</b></a>
+          <a class="ccard" href="#" data-line="สนใจสอบถามเว็บไซต์ครับ/ค่ะ"><small data-i18n="k.ln">LINE ID แตะเพื่อแอด</small><b class="sel" id="ctLineT">@138xfjpp</b></a>
         </div>
       </div>
     </section>
@@ -107,15 +115,15 @@
   <footer class="foot">
     <div class="wrap foot-in">
       <span id="footText"></span>
-      <span><a href="/member">สมาชิก</a> &nbsp; <a href="/admin">หลังร้าน</a></span>
+      <span><a href="/member" data-i18n="f.mem">สมาชิก</a> &nbsp; <a href="/admin" data-i18n="f.adm">หลังร้าน</a></span>
     </div>
   </footer>
 
-  <button class="btn btn-line fab" type="button" data-line="สนใจสอบถามเว็บไซต์ครับ/ค่ะ" aria-label="แอดไลน์">แอดไลน์</button>
+  <button class="btn btn-line fab" type="button" data-line="สนใจสอบถามเว็บไซต์ครับ/ค่ะ" aria-label="LINE" data-i18n="l.fab">แอดไลน์</button>
 
   <div class="modal" id="pm" hidden>
     <div class="sheet lg" role="dialog" aria-modal="true" aria-label="รายละเอียดสินค้า">
-      <button class="x" data-close type="button" aria-label="ปิด">✕</button>
+      <button class="x" data-close type="button" aria-label="×">✕</button>
       <div class="pm">
         <div class="pm-shots">
           <div class="frame">
@@ -128,6 +136,7 @@
     </div>
   </div>
 
+  <script src="/i18n.js"></script>
   <script src="/common.js"></script>
   <script src="/shield.js"></script>
   <script src="/qrcode.js"></script>

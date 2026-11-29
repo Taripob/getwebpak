@@ -25,7 +25,9 @@ const DEFAULT_SETTINGS = {
   accountName: "",
   bankInfo: "",
   shield: "on",
+  defaultLang: "th",
 };
+const LANGS = ["th", "en", "zh", "zh-TW", "zh-HK", "ko", "ja", "lo", "vi", "my", "ms", "en-SG", "de", "pl"];
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
 
 const DEFAULT_PLANS = [
@@ -65,6 +67,15 @@ const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const hex = (s) => sha(s).toString("hex");
 const safeEqual = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const rid = () => Date.now().toString(36).padStart(9, "0") + crypto.randomBytes(3).toString("hex");
+function parseBirth(v) {
+  const t = String(v == null ? "" : v).trim();
+  if (!t) return "";
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+  const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  if (!d || d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) throw new HttpError(400, "วันเกิดไม่ถูกต้อง");
+  if (+m[1] < 1900 || d.getTime() > Date.now() + 14 * 3600 * 1000) throw new HttpError(400, "วันเกิดไม่ถูกต้อง");
+  return t;
+}
 const clean = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
 
 async function getMany(store, keys, type = "json") {
@@ -312,7 +323,7 @@ const entitled = (u, p, now = Date.now()) =>
   hasPkg(p) && ((u.owned || []).includes(p.id) || (p.minLevel > 0 && activeLevel(u, now) >= p.minLevel));
 
 const pubUser = (u) => ({
-  id: u.id, email: u.email, name: u.name, phone: u.phone || "", line: u.line || "",
+  id: u.id, email: u.email, name: u.name, phone: u.phone || "", line: u.line || "", birth: u.birth || "",
   level: activeLevel(u), expiresAt: u.expiresAt || 0, planId: u.planId || "",
   owned: u.owned || [], banned: !!u.banned, createdAt: u.createdAt || 0,
 });
@@ -422,7 +433,7 @@ export default async (req, context) => {
         const id = crypto.randomUUID();
         const salt = newSalt();
         const u = {
-          id, email, name, phone: clean(b.phone, 20), line: clean(b.line, 40),
+          id, email, name, phone: clean(b.phone, 20), line: clean(b.line, 40), birth: parseBirth(b.birth),
           salt, hash: scrypt(password, salt), createdAt: now, level: 0, expiresAt: 0, planId: "", owned: [], banned: false,
         };
         await D().setJSON("u/" + id, u);
@@ -517,6 +528,15 @@ export default async (req, context) => {
         const ab = await PKG().get(p.pkgFile, { type: "arrayBuffer" });
         if (!ab) throw new HttpError(404, "ไม่พบไฟล์แพ็กเกจ กรุณาติดต่อผู้ดูแล");
         return fileResponse(ab, p.pkgName);
+      }
+
+      if (m === "POST" && path === "/member/profile") {
+        const b = await readJson(req);
+        const name = clean(b.name, 80);
+        if (!name) throw new HttpError(400, "กรุณากรอกชื่อ");
+        u.name = name; u.phone = clean(b.phone, 20); u.line = clean(b.line, 40); u.birth = parseBirth(b.birth);
+        await D().setJSON("u/" + u.id, u);
+        return json({ ok: true, user: pubUser(u) });
       }
 
       if (m === "POST" && path === "/member/password") {
@@ -699,6 +719,7 @@ export default async (req, context) => {
         const out = {};
         SETTING_KEYS.forEach((k) => { out[k] = clean(b[k], 1000) || (k === "accountName" || k === "bankInfo" ? "" : DEFAULT_SETTINGS[k]); });
         out.shield = b.shield === "off" ? "off" : "on";
+        out.defaultLang = LANGS.includes(b.defaultLang) ? b.defaultLang : "th";
         out.promptpayId = String(out.promptpayId).replace(/[^\d]/g, "");
         await D().setJSON("settings", out);
         return json({ ok: true, settings: out });

@@ -1,26 +1,29 @@
 (() => {
   'use strict';
-  const { $, $$, esc, money } = U;
-  const st = { settings: {}, plans: [], products: [], cat: 'ทั้งหมด', me: null };
+  const { $, esc, money } = U;
+  const T = (k, v) => I18n.t(k, v);
+  const st = { settings: {}, plans: [], products: [], cat: 'all', me: null, openId: null };
+  const TH = I18n.D.th;
 
-  const levelName = (l) => (l === 2 ? 'VIP' : 'สมาชิก');
+  /* ข้อความที่แอดมินไม่ได้แก้ (ยังเป็นค่าเริ่มต้น) จะแปลตามภาษาที่เลือก ถ้าแก้เองจะแสดงตามที่พิมพ์ */
+  const setting = (val, key) => (val === TH[key] ? T(key) : val);
 
   function renderSettings() {
     const s = st.settings;
     $('#brandName').textContent = s.siteName;
-    $('#heroTitle').textContent = s.heroTitle;
-    $('#heroSub').textContent = s.heroSub;
-    $('#footText').textContent = s.footer;
+    $('#heroTitle').textContent = setting(s.heroTitle, 'h.t');
+    $('#heroSub').textContent = setting(s.heroSub, 'h.s');
+    const m = /^สงวนลิขสิทธิ์ © (.*)$/.exec(s.footer || '');
+    $('#footText').textContent = m ? T('f.rt', { n: m[1] }) : s.footer;
     $('#ctPhone').href = 'tel:' + String(s.phone).replace(/[^\d+]/g, '');
     $('#ctPhoneT').textContent = s.phone;
     $('#ctMail').href = 'mailto:' + s.email;
     $('#ctMailT').textContent = s.email;
     $('#ctLineT').textContent = U.lineId(s);
-    document.title = s.siteName + ' — เว็บพร้อมใช้ ซื้อแล้วโหลดไปใช้ได้เลย';
+    document.title = s.siteName + ' — ' + T('h.t');
     Shield.set(s.shield !== 'off');
   }
 
-  /* ---------- ตัวอย่างการทำงานในหน้าแรก ---------- */
   function renderPreview() {
     const imgs = st.products.flatMap((p) => p.images).slice(0, 6);
     if (!imgs.length) return;
@@ -28,41 +31,67 @@
     $('#pvTrack').style.animationDuration = imgs.length * 9 + 's';
   }
 
+  /* ---------- คำทักทาย ---------- */
+  function greetKey(h) { return h >= 5 && h < 11 ? 'g.m' : h < 13 && h >= 11 ? 'g.n' : h >= 13 && h < 17 ? 'g.a' : 'g.e'; }
+  function isBirthday(u) {
+    if (!u || !u.birth) return false;
+    const n = new Date();
+    return u.birth.slice(5) === String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  }
+  function statusLine(u) {
+    const base = T('s.' + u.level);
+    if (!u.level) return base;
+    return base + ' · ' + (u.expiresAt ? T('s.until', { d: U.fmtDate(u.expiresAt) }) : T('s.life'));
+  }
+  window.Greet = { greetKey, isBirthday, statusLine };
+
+  function renderGreet() {
+    const box = $('#greet');
+    if (!st.me) { box.hidden = true; return; }
+    const u = st.me.user;
+    $('#greetT').textContent = T('g.f', { g: T(greetKey(new Date().getHours())), n: u.name });
+    $('#greetS').textContent = statusLine(u);
+    const b = $('#greetB');
+    b.hidden = !isBirthday(u);
+    b.textContent = T('g.b');
+    box.hidden = false;
+  }
+
   /* ---------- ผลงาน ---------- */
   function accessTags(p) {
     const t = [];
-    if (p.minLevel === 1) t.push('<span class="tag tag-ok">โหลดฟรีสำหรับสมาชิก</span>');
-    if (p.minLevel === 2) t.push('<span class="tag tag-pop">โหลดฟรีเฉพาะ VIP</span>');
+    if (p.minLevel === 1) t.push(`<span class="tag tag-ok">${esc(T('t.mem'))}</span>`);
+    if (p.minLevel === 2) t.push(`<span class="tag tag-pop">${esc(T('t.vip'))}</span>`);
     return t.join('');
   }
-  const priceText = (p) => p.price || (p.canBuy ? 'ซื้อแยก ฿' + money(p.priceNum) : '');
+  const priceText = (p) => p.price || (p.canBuy ? T('pr.sep', { p: money(p.priceNum) }) : '');
 
   function card(p) {
     const n = p.images.length;
     const cover = n
       ? `<img loading="lazy" src="${esc(p.images[0])}" alt="${esc(p.title)}" draggable="false">`
       : `<div class="cover-fb">${esc((p.title || '?').charAt(0))}</div>`;
-    return `<article class="card" tabindex="0" role="button" data-id="${esc(p.id)}" aria-label="ดูรายละเอียด ${esc(p.title)}">
-      <div class="cover">${cover}${n ? `<span class="cnt">${n} ภาพ</span>` : ''}</div>
+    return `<article class="card" tabindex="0" role="button" data-id="${esc(p.id)}" aria-label="${esc(p.title)}">
+      <div class="cover">${cover}${n ? `<span class="cnt">${esc(T('w.imgs', { n }))}</span>` : ''}</div>
       <div class="card-b">
-        <div class="tags"><span class="tag tag-mute">${esc(p.category || 'เว็บไซต์')}</span>${accessTags(p)}</div>
+        <div class="tags">${p.category ? `<span class="tag tag-mute">${esc(p.category)}</span>` : ''}${accessTags(p)}</div>
         <h3>${esc(p.title)}</h3>
         <p class="muted clamp">${esc(p.description)}</p>
-        <div class="card-f"><b>${esc(priceText(p))}</b><span>ดูตัวอย่าง</span></div>
+        <div class="card-f"><b>${esc(priceText(p))}</b><span>${esc(T('w.view'))}</span></div>
       </div></article>`;
   }
 
   function renderChips() {
-    const cats = ['ทั้งหมด'];
-    st.products.forEach((p) => { const c = p.category || 'อื่น ๆ'; if (!cats.includes(c)) cats.push(c); });
-    if (!cats.includes(st.cat)) st.cat = 'ทั้งหมด';
-    $('#chips').innerHTML = cats.length <= 2 ? '' : cats.map((c) => `<button type="button" class="chip${c === st.cat ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+    const cats = [];
+    st.products.forEach((p) => { const c = p.category || ''; if (c && !cats.includes(c)) cats.push(c); });
+    if (st.cat !== 'all' && !cats.includes(st.cat)) st.cat = 'all';
+    $('#chips').innerHTML = cats.length < 2 ? '' : [['all', T('w.all')]].concat(cats.map((c) => [c, c])).map(([v, n]) => `<button type="button" class="chip${v === st.cat ? ' on' : ''}" data-cat="${esc(v)}">${esc(n)}</button>`).join('');
   }
 
   function renderGrid() {
-    const list = st.products.filter((p) => st.cat === 'ทั้งหมด' || (p.category || 'อื่น ๆ') === st.cat);
+    const list = st.products.filter((p) => st.cat === 'all' || p.category === st.cat);
     $('#grid').innerHTML = list.map(card).join('');
-    $('#emptyMsg').textContent = st.products.length ? 'ยังไม่มีผลงานในหมวดนี้' : 'ยังไม่มีผลงาน กลับมาดูใหม่เร็วๆ นี้';
+    $('#emptyMsg').textContent = st.products.length ? T('w.cat') : T('w.none');
     $('#emptyMsg').hidden = list.length > 0;
   }
 
@@ -72,9 +101,9 @@
     const cur = st.me && st.me.user;
     $('#planGrid').innerHTML = st.plans.map((p) => {
       const cls = p.level === 2 ? 'is-vip' : (p.badge ? 'is-feat' : '');
-      const per = p.days === 0 ? 'ครั้งเดียว ใช้ตลอดชีพ' : p.days === 30 ? '/ เดือน' : p.days === 365 ? '/ ปี' : '/ ' + p.days + ' วัน';
+      const per = p.days === 0 ? T('pl.once') : p.days === 30 ? T('pl.mo') : p.days === 365 ? T('pl.yr') : T('pl.d', { n: p.days });
       let save = '';
-      if (monthly && p.days === 365 && monthly.price * 12 > p.price) save = `<div class="save">ประหยัด ฿${money(monthly.price * 12 - p.price)} เมื่อเทียบกับรายเดือน 12 เดือน</div>`;
+      if (monthly && p.days === 365 && monthly.price * 12 > p.price) save = `<div class="save">${esc(T('pl.save', { n: money(monthly.price * 12 - p.price) }))}</div>`;
       const active = cur && cur.level >= p.level && cur.planId === p.id;
       const btnCls = cls === 'is-feat' ? 'btn btn-white' : cls === 'is-vip' ? 'btn btn-primary' : 'btn btn-soft';
       return `<div class="plan ${cls}">
@@ -83,7 +112,7 @@
         <div class="pr">฿${money(p.price)}<small>${esc(per)}</small></div>
         ${save}
         <ul>${p.perks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        <button class="${btnCls} btn-block" type="button" data-buy="plan:${esc(p.id)}">${active ? 'ต่ออายุ ' : 'สมัคร'}${esc(p.name)}</button>
+        <button class="${btnCls} btn-block" type="button" data-buy="plan:${esc(p.id)}">${esc(T(active ? 'pl.renew' : 'pl.join', { n: p.name }))}</button>
       </div>`;
     }).join('');
   }
@@ -93,50 +122,81 @@
     const dl = st.me && st.me.downloads.some((d) => d.id === p.id);
     const demo = /^https?:\/\//i.test(p.demo_url) ? p.demo_url : '';
     const out = [];
-    if (dl) out.push('<a class="btn btn-primary btn-block" href="/member#dl">ดาวน์โหลดแพ็กเกจที่หน้าสมาชิก</a>');
+    if (dl) out.push(`<a class="btn btn-primary btn-block" href="/member#dl">${esc(T('d.dl'))}</a>`);
     else {
-      if (p.canBuy) out.push(`<button class="btn btn-primary btn-block" type="button" data-buy="product:${esc(p.id)}">ซื้อแพ็กเกจนี้ ฿${money(p.priceNum)}</button>`);
-      if (p.hasPackage && p.minLevel > 0) out.push(`<a class="btn btn-soft btn-block" href="#plans" data-close>สมัคร${p.minLevel === 2 ? ' VIP' : 'สมาชิก'}เพื่อโหลดฟรี</a>`);
+      if (p.canBuy) out.push(`<button class="btn btn-primary btn-block" type="button" data-buy="product:${esc(p.id)}">${esc(T('d.buy', { p: money(p.priceNum) }))}</button>`);
+      if (p.hasPackage && p.minLevel > 0) out.push(`<a class="btn btn-soft btn-block" href="#plans" data-close>${esc(T(p.minLevel === 2 ? 'd.jv' : 'd.jm'))}</a>`);
     }
-    out.push(`<button class="btn btn-line btn-block" type="button" data-line="ขอทดลองใช้งานเว็บ: ${esc(p.title)}">ทดลองใช้งาน (แอดไลน์)</button>`);
-    if (demo) out.push(`<a class="btn btn-ghost btn-block" href="${esc(demo)}" target="_blank" rel="noopener">เปิดเว็บตัวอย่างจริง</a>`);
+    out.push(`<button class="btn btn-line btn-block" type="button" data-line="${esc(T('d.try'))}: ${esc(p.title)}">${esc(T('d.try'))}</button>`);
+    if (demo) out.push(`<a class="btn btn-ghost btn-block" href="${esc(demo)}" target="_blank" rel="noopener">${esc(T('d.demo'))}</a>`);
     return out.join('');
   }
 
-  function openProduct(id) {
-    const p = st.products.find((x) => x.id === id);
-    if (!p) return;
+  function fillProduct(p) {
     const imgs = p.images;
-    $('#pmCount').textContent = imgs.length ? `เลื่อนดู ${imgs.length} ภาพ` : '';
-    $('#pmShots').scrollTop = 0;
+    $('#pmCount').textContent = imgs.length ? T('d.shots', { n: imgs.length }) : '';
     $('#pmShots').innerHTML = imgs.length
-      ? imgs.map((u, i) => `<img loading="lazy" src="${esc(u)}" alt="${esc(p.title)} ภาพที่ ${i + 1}" draggable="false">`).join('')
-      : '<div class="frame-note">กำลังเตรียมภาพตัวอย่าง<br>ทักไลน์เพื่อขอดูตัวอย่างการทำงานได้เลย</div>';
+      ? imgs.map((u, i) => `<img loading="lazy" src="${esc(u)}" alt="${esc(p.title)} ${i + 1}" draggable="false">`).join('')
+      : `<div class="frame-note">${esc(T('d.pre'))}</div>`;
     const feats = String(p.features || '').split('\n').map((x) => x.trim()).filter(Boolean);
     $('#pmInfo').innerHTML = `
-      <div class="tags"><span class="tag tag-mute">${esc(p.category || 'เว็บไซต์')}</span>${accessTags(p)}${p.version ? `<span class="tag">เวอร์ชัน ${esc(p.version)}</span>` : ''}</div>
+      <div class="tags">${p.category ? `<span class="tag tag-mute">${esc(p.category)}</span>` : ''}${accessTags(p)}${p.version ? `<span class="tag">${esc(T('d.ver', { v: p.version }))}</span>` : ''}</div>
       <h2>${esc(p.title)}</h2>
       ${priceText(p) ? `<div class="price">${esc(priceText(p))}</div>` : ''}
       ${p.description ? `<p class="muted">${esc(p.description).replace(/\n/g, '<br>')}</p>` : ''}
       ${feats.length ? `<ul class="feat">${feats.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
       <div class="cta">${ctas(p)}</div>
-      <p class="hint">ซื้อแล้วโหลดไปใช้ได้เลยที่หน้าสมาชิก หรือกดปุ่ม LINE ระบบจะพิมพ์ข้อความไว้ให้ เพียงกดส่ง</p>`;
+      <p class="hint">${esc(T('d.hint'))}</p>`;
+  }
+
+  function openProduct(id) {
+    const p = st.products.find((x) => x.id === id);
+    if (!p) return;
+    st.openId = id;
+    fillProduct(p);
+    $('#pmShots').scrollTop = 0;
     U.watermark(st.me ? st.me.user.email : '');
     U.openM($('#pm'));
     $('#pm .sheet').scrollTop = 0;
   }
 
-  /* ---------- เมนูบัญชี ---------- */
+  /* ---------- เมนูบน: ชื่อและสถานะลูกค้ามุมขวา ---------- */
   function renderNav() {
     const a = $('#navAcc');
-    if (st.me) { a.textContent = 'บัญชีของฉัน'; a.href = '/member'; a.removeAttribute('data-auth'); }
-    else { a.textContent = 'เข้าสู่ระบบ'; a.href = '/member'; a.dataset.auth = 'login'; }
+    if (st.me) {
+      const u = st.me.user;
+      a.className = 'usr' + (u.level === 2 ? ' vip' : '');
+      a.href = '/member';
+      a.removeAttribute('data-auth');
+      a.removeAttribute('data-i18n');
+      a.innerHTML = `<span class="usr-n">${esc(u.name)}</span><span class="usr-s">${esc(T('s.' + u.level))}</span>`;
+      a.title = statusLine(u);
+    } else {
+      a.className = 'btn btn-soft btn-sm';
+      a.href = '/member';
+      a.dataset.auth = 'login';
+      a.dataset.i18n = 'n.in';
+      a.removeAttribute('title');
+      a.textContent = T('n.in');
+    }
+  }
+
+  function renderAll() {
+    renderSettings();
+    renderChips();
+    renderGrid();
+    renderPlans();
+    renderNav();
+    renderGreet();
+    const p = st.openId && st.products.find((x) => x.id === st.openId);
+    if (p && !$('#pm').hidden) fillProduct(p);
   }
 
   async function refreshMe() {
     st.me = await Shop.getMe(true);
     renderNav();
     renderPlans();
+    renderGreet();
   }
 
   /* ---------- events ---------- */
@@ -161,6 +221,7 @@
     }
   });
   document.addEventListener('shop:change', refreshMe);
+  document.addEventListener('lang:change', () => { if (st.settings.siteName) renderAll(); });
 
   /* ---------- เริ่มทำงาน ---------- */
   (async () => {
@@ -169,17 +230,13 @@
       st.settings = d.settings; st.plans = d.plans; st.products = d.products;
     } catch (e) {
       $('#grid').innerHTML = '';
-      $('#emptyMsg').textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + e.message;
+      $('#emptyMsg').textContent = T('w.err') + ': ' + e.message;
       $('#emptyMsg').hidden = false;
       return;
     }
-    renderSettings();
+    I18n.useDefault(st.settings.defaultLang);
     renderPreview();
-    renderChips();
-    renderGrid();
-    renderPlans();
     st.me = await Shop.getMe();
-    renderNav();
-    renderPlans();
+    renderAll();
   })();
 })();

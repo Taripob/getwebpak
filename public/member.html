@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>บัญชีของฉัน</title>
+  <title>My account</title>
   <meta name="robots" content="noindex">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,13 +15,14 @@
     <div class="wrap nav-in">
       <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span id="brandName">getwebpak</span></a>
       <div class="nav-r">
-        <a class="btn btn-ghost btn-sm" href="/">กลับหน้าแรก</a>
-        <button class="btn btn-ghost btn-sm" id="logout" type="button" hidden>ออกจากระบบ</button>
+        <a class="btn btn-ghost btn-sm" href="/" data-i18n="c.back">กลับหน้าแรก</a>
+        <button class="btn btn-ghost btn-sm" id="logout" type="button" hidden data-i18n="c.out">ออกจากระบบ</button>
       </div>
     </div>
   </header>
-  <main class="page"><div class="wrap" id="app"><p class="muted">กำลังโหลด…</p></div></main>
+  <main class="page"><div class="wrap" id="app"><p class="muted">…</p></div></main>
 
+  <script src="/i18n.js"></script>
   <script src="/common.js"></script>
   <script src="/shield.js"></script>
   <script src="/qrcode.js"></script>

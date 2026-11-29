@@ -3,9 +3,9 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const money = (n) => Number(n || 0).toLocaleString('th-TH');
-  const fmtDate = (ts) => (ts ? new Date(ts).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) : '-');
-  const fmtDT = (ts) => (ts ? new Date(ts).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-');
+  const money = (n) => Number(n || 0).toLocaleString('en-US');
+  const fmtDate = (ts) => (ts ? new Date(ts).toLocaleDateString(document.documentElement.lang || 'th', { day: 'numeric', month: 'short', year: 'numeric' }) : '-');
+  const fmtDT = (ts) => (ts ? new Date(ts).toLocaleString(document.documentElement.lang || 'th', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-');
   const fmtSize = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
   const ls = {

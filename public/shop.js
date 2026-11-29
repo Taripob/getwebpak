@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const { $, esc, money, fmtDT, api, toast, openM, closeM, resizeImage } = U;
+  const T = (k, v) => I18n.t(k, v);
   let cache = null;
   let authCb = null;
 
@@ -23,34 +24,37 @@
     m.className = 'modal';
     m.id = 'authM';
     m.hidden = true;
+    const today = new Date().toISOString().slice(0, 10);
     m.innerHTML = `
-      <div class="sheet sm" role="dialog" aria-modal="true" aria-label="เข้าสู่ระบบ">
-        <button class="x" data-close type="button" aria-label="ปิด">✕</button>
+      <div class="sheet sm" role="dialog" aria-modal="true">
+        <button class="x" data-close type="button" data-i18n-aria="p.x" aria-label="${esc(T('p.x'))}">✕</button>
         <div class="seg">
-          <button type="button" data-m="login" class="on">เข้าสู่ระบบ</button>
-          <button type="button" data-m="reg">สร้างบัญชีใหม่</button>
+          <button type="button" data-m="login" class="on" data-i18n="a.in"></button>
+          <button type="button" data-m="reg" data-i18n="a.reg"></button>
         </div>
         <form id="loginF" class="stack">
-          <label class="field">อีเมล<input type="email" name="email" autocomplete="username" required></label>
-          <label class="field">รหัสผ่าน<input type="password" name="password" autocomplete="current-password" required></label>
+          <label class="field"><span data-i18n="a.em"></span><input type="email" name="email" autocomplete="username" required></label>
+          <label class="field"><span data-i18n="a.pw"></span><input type="password" name="password" autocomplete="current-password" required></label>
           <p class="err" role="alert"></p>
-          <button class="btn btn-primary btn-block" type="submit">เข้าสู่ระบบ</button>
-          <p class="hint center">ลืมรหัสผ่าน? ติดต่อผู้ดูแลทาง LINE เพื่อรีเซ็ตให้</p>
+          <button class="btn btn-primary btn-block" type="submit" data-i18n="a.in"></button>
+          <p class="hint center" data-i18n="a.fg"></p>
         </form>
         <form id="regF" class="stack" hidden>
-          <label class="field">ชื่อ-นามสกุล<input name="name" autocomplete="name" maxlength="80" required></label>
-          <label class="field">อีเมล<input type="email" name="email" autocomplete="username" required></label>
-          <label class="field">รหัสผ่าน (อย่างน้อย 8 ตัว)<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+          <label class="field"><span data-i18n="a.nm"></span><input name="name" autocomplete="name" maxlength="80" required></label>
+          <label class="field"><span data-i18n="a.em"></span><input type="email" name="email" autocomplete="username" required></label>
+          <label class="field"><span data-i18n="a.pw8"></span><input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+          <label class="field"><span data-i18n="a.bd"></span><input type="date" name="birth" min="1900-01-01" max="${today}" autocomplete="bday"><small class="hint" data-i18n="a.bdh"></small></label>
           <div class="two">
-            <label class="field">เบอร์โทร (ไม่บังคับ)<input name="phone" inputmode="tel" maxlength="20" autocomplete="tel"></label>
-            <label class="field">LINE ID (ไม่บังคับ)<input name="line" maxlength="40"></label>
+            <label class="field"><span data-i18n="a.ph"></span><input name="phone" inputmode="tel" maxlength="20" autocomplete="tel"></label>
+            <label class="field"><span data-i18n="a.ln"></span><input name="line" maxlength="40"></label>
           </div>
           <p class="err" role="alert"></p>
-          <button class="btn btn-primary btn-block" type="submit">สร้างบัญชี</button>
-          <p class="hint center">สร้างบัญชีฟรี จ่ายเงินเมื่อเลือกซื้อหรือสมัครแพ็กเกจเท่านั้น</p>
+          <button class="btn btn-primary btn-block" type="submit" data-i18n="a.cr"></button>
+          <p class="hint center" data-i18n="a.fr"></p>
         </form>
       </div>`;
     document.body.appendChild(m);
+    I18n.apply(m);
 
     const settle = (v) => { if (authCb) { const cb = authCb; authCb = null; cb(v); } };
     m.addEventListener('click', () => setTimeout(() => { if (m.hidden) settle(false); }, 0));
@@ -75,7 +79,7 @@
         closeM(m);
         emit();
         settle(true);
-        toast('ยินดีต้อนรับ ' + r.user.name);
+        toast(T('a.hi', { n: r.user.name }));
       } catch (ex) { err.textContent = ex.message; }
       btn.disabled = false;
     });
@@ -118,7 +122,7 @@
     m.id = 'payM';
     m.hidden = true;
     m.dataset.sticky = '1';
-    m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-label="ชำระเงิน"><button class="x" data-close type="button" aria-label="ปิด">✕</button><div id="payBody"></div></div>';
+    m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><button class="x" data-close type="button" aria-label="${esc(T('p.x'))}">✕</button><div id="payBody"></div></div>`;
     document.body.appendChild(m);
     return m;
   }
@@ -133,26 +137,26 @@
     }
     const body = $('#payBody', m);
     const rows = [];
-    if (s.promptpayId) rows.push(['พร้อมเพย์', PromptPay.pretty(s.promptpayId)]);
-    if (s.accountName) rows.push(['ชื่อบัญชี', s.accountName]);
-    if (s.bankInfo) rows.push(['โอนผ่านบัญชี', s.bankInfo]);
-    rows.push(['เลขอ้างอิง', order.code]);
+    if (s.promptpayId) rows.push([T('p.pp'), PromptPay.pretty(s.promptpayId)]);
+    if (s.accountName) rows.push([T('p.ac'), s.accountName]);
+    if (s.bankInfo) rows.push([T('p.bk'), s.bankInfo]);
+    rows.push([T('p.rf'), order.code]);
     body.innerHTML = `
-      <h3 class="mh">ชำระเงิน</h3>
+      <h3 class="mh">${esc(T('p.t'))}</h3>
       <div class="pay-sum">
-        <div><small class="muted">รายการ</small><div class="pt">${esc(order.title)}</div></div>
+        <div><small class="muted">${esc(T('p.it'))}</small><div class="pt">${esc(order.title)}</div></div>
         <div class="amt">฿${money(order.amount)}</div>
       </div>
-      ${qr ? `<div class="qr">${qr}</div><p class="center muted sm">สแกนจ่ายผ่านแอปธนาคาร ยอดเงินจะถูกใส่ให้อัตโนมัติ</p>` : '<p class="muted" style="margin-top:12px">ยังไม่ได้ตั้งค่าบัญชีรับเงิน กรุณาติดต่อผู้ดูแลทาง LINE</p>'}
+      ${qr ? `<div class="qr">${qr}</div><p class="center muted sm">${esc(T('p.sc'))}</p>` : `<p class="muted" style="margin-top:12px">${esc(T('p.na'))}</p>`}
       <dl class="kv sel">${rows.map((r) => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>
       <div class="sep" style="height:1px;background:var(--line);margin:14px 0"></div>
-      <h4 style="margin-bottom:10px">แนบสลิปหลังโอนเงิน</h4>
-      ${order.hasSlip ? `<p class="tag tag-ok" style="margin-bottom:10px">ส่งสลิปแล้วเมื่อ ${esc(fmtDT(order.slipAt))} ส่งใหม่ได้ถ้าส่งผิด</p>` : ''}
-      <label class="drop"><input type="file" id="slipF" accept="image/*"><span id="slipTxt">แตะเพื่อเลือกรูปสลิป</span></label>
-      <img id="slipPrev" alt="ตัวอย่างสลิป" hidden>
+      <h4 style="margin-bottom:10px">${esc(T('p.sl'))}</h4>
+      ${order.hasSlip ? `<p class="tag tag-ok" style="margin-bottom:10px;white-space:normal">${esc(T('p.st', { d: fmtDT(order.slipAt) }))}</p>` : ''}
+      <label class="drop"><input type="file" id="slipF" accept="image/*"><span id="slipTxt">${esc(T('p.pk'))}</span></label>
+      <img id="slipPrev" alt="" hidden>
       <p class="err" id="slipErr" role="alert" style="margin-top:8px"></p>
-      <button class="btn btn-primary btn-block" id="slipGo" type="button" disabled style="margin-top:10px">ส่งสลิป</button>
-      <p class="hint" style="margin-top:10px">ทีมงานตรวจสอบแล้วจะอนุมัติให้ ปุ่มดาวน์โหลดจะขึ้นที่หน้าสมาชิก ถ้าสะดวกส่งสลิปทาง LINE ก็ได้ โดยแจ้งเลขอ้างอิง ${esc(order.code)}</p>`;
+      <button class="btn btn-primary btn-block" id="slipGo" type="button" disabled style="margin-top:10px">${esc(T('p.sd'))}</button>
+      <p class="hint" style="margin-top:10px">${esc(T('p.wt', { c: order.code }))}</p>`;
 
     let file = null;
     const go = $('#slipGo', body), inp = $('#slipF', body), prev = $('#slipPrev', body), err = $('#slipErr', body);
@@ -162,12 +166,12 @@
       if (!file) return;
       prev.src = URL.createObjectURL(file);
       prev.hidden = false;
-      $('#slipTxt', body).textContent = 'เปลี่ยนรูป: ' + file.name;
+      $('#slipTxt', body).textContent = T('p.ch', { f: file.name });
       go.disabled = false;
     });
     go.addEventListener('click', async () => {
       if (!file) return;
-      go.disabled = true; go.textContent = 'กำลังส่ง…'; err.textContent = '';
+      go.disabled = true; go.textContent = T('p.sg'); err.textContent = '';
       try {
         const blob = await resizeImage(file, 1100, 0.8);
         await api('/member/order/slip?oid=' + encodeURIComponent(order.id), { method: 'POST', auth: 'member', body: blob, contentType: 'image/jpeg' });
@@ -176,13 +180,13 @@
         body.innerHTML = `
           <div class="center" style="padding:10px 0 4px">
             <div class="done-ic"></div>
-            <h3>ส่งสลิปเรียบร้อย</h3>
-            <p class="muted" style="margin:8px 0 18px">รอทีมงานตรวจสอบ เมื่ออนุมัติแล้วจะดาวน์โหลดได้ที่หน้าสมาชิก<br>เลขอ้างอิง <b>${esc(order.code)}</b></p>
-            <div class="stack"><a class="btn btn-primary btn-block" href="/member">ไปหน้าสมาชิก</a><button class="btn btn-ghost btn-block" data-close type="button">ปิด</button></div>
+            <h3>${esc(T('p.ok'))}</h3>
+            <p class="muted" style="margin:8px 0 18px">${esc(T('p.ok2'))}<br>${esc(T('p.rf'))} <b>${esc(order.code)}</b></p>
+            <div class="stack"><a class="btn btn-primary btn-block" href="/member">${esc(T('p.go'))}</a><button class="btn btn-ghost btn-block" data-close type="button">${esc(T('p.x'))}</button></div>
           </div>`;
       } catch (ex) {
         err.textContent = ex.message;
-        go.disabled = false; go.textContent = 'ส่งสลิป';
+        go.disabled = false; go.textContent = T('p.sd');
       }
     });
     openM(m);
@@ -200,11 +204,16 @@
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-buy]');
-    if (b) { e.preventDefault(); const [t, id] = b.dataset.buy.split(':'); closeAllExcept(); buy(t, id); return; }
+    if (b) { e.preventDefault(); const [t, id] = b.dataset.buy.split(':'); document.querySelectorAll('#pm').forEach((m) => closeM(m)); buy(t, id); return; }
     const a = e.target.closest('[data-auth]');
     if (a) { e.preventDefault(); openAuth(a.dataset.auth); }
   });
-  function closeAllExcept() { document.querySelectorAll('#pm').forEach((m) => closeM(m)); }
+
+  /* เปลี่ยนภาษา: ล้างหน้าต่างที่สร้างไว้ เพื่อสร้างใหม่เป็นภาษาใหม่เมื่อเปิดครั้งถัดไป */
+  document.addEventListener('lang:change', () => {
+    ['authM', 'payM'].forEach((id) => { const el = $('#' + id); if (el) el.remove(); });
+    if (!document.querySelector('.modal:not([hidden])')) document.body.classList.remove('lock');
+  });
 
   window.Shop = { getMe, ensureLogin, openAuth, buy, pay, logout };
 })();
