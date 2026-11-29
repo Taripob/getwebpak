@@ -541,3 +541,5 @@ html[lang="lo"] body{line-height:1.8}
 .rgc{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:2px 0 4px;font-size:.88rem}
 .rgc .st{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.rgc .ok{color:#16a34a;font-weight:600}
 @media(max-width:560px){.sheet.lgs{padding:16px 12px 12px}.lgbody{max-height:50vh}}
+
+.btn-line{background:#06c755;color:#fff;border:0;margin-top:10px}.btn-line:hover{filter:brightness(.95)}

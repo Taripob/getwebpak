@@ -26,6 +26,11 @@
   status = 200
 
 [[redirects]]
+  from = "/line-callback"
+  to = "/line-callback.html"
+  status = 200
+
+[[redirects]]
   from = "/sell"
   to = "/sell.html"
   status = 200
@@ -56,6 +61,12 @@
   for = "/sell*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/line-callback*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"
 
 [[headers]]
   for = "/member*"

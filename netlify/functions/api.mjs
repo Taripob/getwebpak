@@ -604,7 +604,7 @@ export default async (req, context) => {
     if (m === "GET" && path === "/public") {
       const [settings, plans, adminP, sellerP] = await Promise.all([loadSettings(), loadPlans(), loadProducts(), loadSellerProducts()]);
       const list = await buildListing(plans, adminP, sellerP, now);
-      return json({ settings, plans, ...list, googleClientId: process.env.GOOGLE_CLIENT_ID || "" }, 200, { "Cache-Control": "public, max-age=0, must-revalidate" });
+      return json({ settings, plans, ...list, googleClientId: process.env.GOOGLE_CLIENT_ID || "", lineOn: !!(process.env.LINE_CHANNEL_ID && process.env.LINE_CHANNEL_SECRET) }, 200, { "Cache-Control": "public, max-age=0, must-revalidate" });
     }
 
     if (m === "GET" && path.startsWith("/img/")) {
@@ -714,6 +714,58 @@ export default async (req, context) => {
           await D().setJSON(emailKey(email), { id });
         }
         return json({ token: memberToken(u), user: pubUser(u), created: !idx });
+      }
+
+      /* LINE Login (OAuth code flow): start → ผู้ใช้ไปอนุญาตที่ LINE → /line-callback ส่ง code มาแลก */
+      if (path === "/member/line/start" && m === "GET") {
+        const cid = String(process.env.LINE_CHANNEL_ID || "");
+        if (!cid || !process.env.LINE_CHANNEL_SECRET) throw new HttpError(400, "ยังไม่เปิดใช้การเข้าสู่ระบบด้วย LINE");
+        const nonce = crypto.randomBytes(16).toString("hex");
+        const state = sign({ r: "ls", n: nonce, exp: now + 10 * MIN });
+        const ru = new URL(req.url).origin + "/line-callback";
+        const url = "https://access.line.me/oauth2/v2.1/authorize?" + new URLSearchParams({ response_type: "code", client_id: cid, redirect_uri: ru, state, scope: "profile openid email" }).toString();
+        return json({ url, state, nonce });
+      }
+      if (path === "/member/line" && m === "POST") {
+        const cid = String(process.env.LINE_CHANNEL_ID || ""), sec = String(process.env.LINE_CHANNEL_SECRET || "");
+        if (!cid || !sec) throw new HttpError(400, "ยังไม่เปิดใช้การเข้าสู่ระบบด้วย LINE");
+        await throttleCheck(ip, "line", 20, 10 * MIN);
+        const b = await readJson(req);
+        const code = String(b.code || ""), st = verifyToken(String(b.state || ""));
+        const bad = async () => { await throttleHit(ip, "line", 10 * MIN); throw new HttpError(401, "ยืนยันบัญชี LINE ไม่สำเร็จ กรุณาลองใหม่"); };
+        if (!code || code.length > 500 || !st || st.r !== "ls" || !st.n || String(b.nonce || "") !== st.n) await bad();
+        let prof = null;
+        try {
+          const ru = new URL(req.url).origin + "/line-callback";
+          const tr = await fetch("https://api.line.me/oauth2/v2.1/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: ru, client_id: cid, client_secret: sec }).toString() });
+          const tk = tr.ok ? await tr.json() : null;
+          if (tk && tk.id_token) {
+            const vr = await fetch("https://api.line.me/oauth2/v2.1/verify", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ id_token: tk.id_token, client_id: cid }).toString() });
+            if (vr.ok) prof = await vr.json();
+          }
+        } catch { prof = null; }
+        if (!prof || !prof.sub || prof.aud !== cid || !(Number(prof.exp) * 1000 > now)) await bad();
+        const sub = String(prof.sub);
+        const ix = await D().get("ls/" + sub, { type: "json" });
+        let u = ix ? await D().get("u/" + ix.id, { type: "json" }) : null;
+        let created = false;
+        if (u) {
+          if (u.banned) throw new HttpError(403, "บัญชีนี้ถูกระงับ กรุณาติดต่อผู้ดูแล");
+        } else {
+          let email = normEmail(prof.email);
+          if (!EMAIL_RE.test(email) || (await D().get(emailKey(email), { type: "json" }))) email = "line-" + sub.toLowerCase() + "@line.invalid";
+          const id = crypto.randomUUID();
+          const salt = newSalt();
+          u = {
+            id, email, name: clean(prof.name, 80) || "LINE user", phone: "", line: "", birth: "", lineSub: sub,
+            salt, hash: scrypt(crypto.randomBytes(24).toString("hex"), salt), createdAt: now, level: 0, expiresAt: 0, planId: "", owned: [], banned: false,
+          };
+          await D().setJSON("u/" + id, u);
+          await D().setJSON(emailKey(email), { id });
+          await D().setJSON("ls/" + sub, { id });
+          created = true;
+        }
+        return json({ token: memberToken(u), user: pubUser(u), created });
       }
 
       if (m === "POST" && path === "/member/login") {

@@ -119,3 +119,13 @@ SiteDrop, Webzaa, Dropweb, Pakweb, Siteny, Webkub, Launchly, Zipsite, Webpak, Ki
 - เปลี่ยนเนื้อหา: แก้ `legal-data.js` แล้วเปลี่ยน `TERMS_VERSION` ใน `netlify/functions/api.mjs` และ `v` ในไฟล์ข้อมูล ทุกคนต้องยอมรับใหม่
 - บันทึกที่เก็บ: เวอร์ชัน เวลา IP และการเลือกรับข่าวสาร (แอดมินเห็นในหน้ารายละเอียดสมาชิก)
 - **ข้อความนี้ร่างโดย AI ไม่ใช่คำปรึกษาทางกฎหมาย ควรให้ทนายตรวจก่อนเปิดใช้จริง**
+
+## 14. สมัคร/เข้าสู่ระบบด้วย LINE
+
+1. เข้า https://developers.line.biz → สร้าง Provider → สร้าง Channel ชนิด **LINE Login** (App type: Web app)
+2. แท็บ LINE Login → **Callback URL** ใส่ `https://getwebpak.netlify.app/line-callback` (และ `https://getwebpak.com/line-callback` เมื่อมีโดเมน)
+3. แท็บ Basic settings คัดลอก **Channel ID** และ **Channel secret**; ถ้าอยากได้อีเมลผู้ใช้ ให้ขอสิทธิ์ Email address ที่แท็บ OpenID Connect
+4. Netlify → Site configuration → Environment variables เพิ่ม `LINE_CHANNEL_ID` และ `LINE_CHANNEL_SECRET` แล้ว Deploy ใหม่
+5. กดเปลี่ยน Channel เป็น **Published** (ไม่เช่นนั้นมีแต่ผู้พัฒนาที่ล็อกอินได้)
+- ไม่ได้อีเมลจาก LINE: ระบบสร้างอีเมลภายใน `line-xxxx@line.invalid` ให้ ผู้ใช้ยังใช้งานได้ตามปกติ
+- ไม่ผูกอัตโนมัติกับบัญชีอีเมลเดิม เพื่อกันการสวมบัญชี

@@ -53,12 +53,12 @@
     const u = me.user, pi = planInfo(u);
     const g = T('g.f', { g: T(greetKey(new Date().getHours())), n: u.name });
     $('#logout').hidden = false;
-    U.watermark(u.email);
+    U.watermark(u.email.endsWith('.invalid') ? u.name : u.email);
     document.title = u.name + ' — ' + T('m.t');
     const today = new Date().toISOString().slice(0, 10);
     app.innerHTML = `
       <div class="hw-box"><h1 id="memHi"></h1></div>
-      <p class="muted wb">${esc(u.email)}</p>
+      <p class="muted wb">${esc(u.email.endsWith('.invalid') ? 'LINE' : u.email)}</p>
       ${isBirthday(u) ? `<p class="birthday">${esc(T('g.b'))}</p>` : ''}
       <div class="me-top">
         <div class="panel status ${pi.vip ? 'vip' : ''}"><span class="muted">${esc(T('m.st'))}</span><div class="lv">${esc(pi.name)}</div><span class="muted">${esc(pi.sub)}</span></div>

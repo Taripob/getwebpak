@@ -68,7 +68,7 @@
           <button class="btn btn-primary btn-block" type="submit" data-i18n="a.cr"></button>
           <p class="hint center" data-i18n="a.fr"></p>
         </form>
-        <div class="gbox" id="gBox" hidden><div class="gor"><span data-i18n="a.or"></span></div><div id="gBtn" class="gbtn"></div></div>
+        <div class="gbox" id="gBox" hidden><div class="gor"><span data-i18n="a.or"></span></div><div id="gBtn" class="gbtn"></div><button type="button" class="btn btn-line btn-block" id="lnBtn" hidden>เข้าสู่ระบบด้วย LINE</button></div>
       </div>`;
     document.body.appendChild(m);
     I18n.apply(m);
@@ -127,8 +127,20 @@
     document.head.appendChild(s);
   }));
   async function initGoogle(m, settle) {
-    let id = '';
-    try { id = (await U.pub()).googleClientId || ''; } catch (e) { return; }
+    let id = '', lineOn = false;
+    try { const pb = await U.pub(); id = pb.googleClientId || ''; lineOn = !!pb.lineOn; } catch (e) { return; }
+    if (lineOn) {
+      const lb = m.querySelector('#lnBtn');
+      lb.hidden = false; m.querySelector('#gBox').hidden = false;
+      lb.addEventListener('click', async () => {
+        lb.disabled = true;
+        try {
+          const r = await api('/member/line/start');
+          try { sessionStorage.setItem('ws_line', JSON.stringify({ n: r.nonce, s: r.state })); } catch (e) { /* ไม่รองรับ */ }
+          location.href = r.url;
+        } catch (ex) { toast(ex.message, true); lb.disabled = false; }
+      });
+    }
     if (!id) return;
     try { await loadGsi(); } catch (e) { return; }
     const box = m.querySelector('#gBox');
