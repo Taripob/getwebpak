@@ -145,3 +145,23 @@ SiteDrop, Webzaa, Dropweb, Pakweb, Siteny, Webkub, Launchly, Zipsite, Webpak, Ki
 - "ดาวน์โหลดข้อมูลของฉัน" ได้ไฟล์ JSON (บัญชี ออเดอร์ โพสขาย บิลค่าธรรมเนียม)
 - "ลบบัญชี" ต้องรับรหัสทางอีเมล + พิมพ์ "ลบบัญชี"; ลบไม่ได้ถ้ามีบิลค่าธรรมเนียมค้าง; ประวัติออเดอร์ยังเก็บไว้ตามกฎหมายบัญชี/ภาษี
 - ถ้าใช้ App password ของ Gmail ไม่ได้: ตั้ง `SMTP_HOST` `SMTP_PORT` (587) `SMTP_USER` `SMTP_PASS` และ `MAIL_FROM` (อีเมลผู้ส่งที่ผู้ให้บริการยืนยันแล้ว เช่น Taripobwork@gmail.com) แทน ระบบจะใช้ SMTP นี้ก่อน เช่น Brevo (ฟรี 300 ฉบับ/วัน ยืนยันอีเมลผู้ส่งได้โดยไม่ต้องมีโดเมน)
+
+### ส่งอีเมลผ่าน Google Apps Script (วิธีที่ง่ายที่สุด ไม่ต้องใช้ App password)
+1. ล็อกอิน Google ด้วย Taripobwork@gmail.com → script.google.com → โครงการใหม่ ชื่อ `getwebpak-mail`
+2. วางโค้ดนี้ (แก้ `SECRET` เป็นรหัสลับยาวๆ ที่คุณตั้งเอง):
+```
+const SECRET = 'ใส่รหัสลับยาวๆของคุณ';
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.secret !== SECRET || !d.to || !d.subject) throw new Error('bad');
+    MailApp.sendEmail({ to: d.to, subject: d.subject, htmlBody: d.html, body: d.text, name: 'getwebpak' });
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+```
+3. Deploy → New deployment → ประเภท Web app → Execute as: **Me** → Who has access: **Anyone** → Deploy → อนุญาตสิทธิ์ส่งอีเมลเมื่อ Google ถาม → คัดลอก Web app URL
+4. Netlify env: `MAIL_WEBHOOK_URL` = URL นั้น, `MAIL_WEBHOOK_SECRET` = รหัสลับเดียวกับในสคริปต์ แล้ว Deploy ใหม่
+- ถ้าตั้ง `MAIL_WEBHOOK_URL` ระบบจะใช้ทางนี้ก่อน SMTP และ Gmail; โควตาประมาณ 100 ฉบับ/วัน

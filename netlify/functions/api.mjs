@@ -530,6 +530,17 @@ const quotaView = (u, S, q, now = Date.now()) => {
 const OTP_TTL = 3 * MIN;
 async function sendMail(to, subject, html, text) {
   if (typeof globalThis.__mailHook === "function") return globalThis.__mailHook({ to, subject, html, text });
+  const hook = String(process.env.MAIL_WEBHOOK_URL || "");
+  if (hook) {
+    let ok = false;
+    try {
+      const r = await fetch(hook, { method: "POST", headers: { "content-type": "text/plain;charset=utf-8" }, body: JSON.stringify({ secret: String(process.env.MAIL_WEBHOOK_SECRET || ""), to, subject, html, text }) });
+      const d = r.ok ? await r.json().catch(() => null) : null;
+      ok = !!(d && d.ok);
+    } catch { ok = false; }
+    if (!ok) throw new HttpError(502, "ส่งอีเมลไม่สำเร็จ กรุณาลองใหม่อีกครั้งในอีกสักครู่");
+    return;
+  }
   const host = String(process.env.SMTP_HOST || "");
   const user = String(host ? process.env.SMTP_USER || "" : process.env.GMAIL_USER || ""), pass = String(host ? process.env.SMTP_PASS || "" : process.env.GMAIL_APP_PASSWORD || "");
   if (!user || !pass) throw new HttpError(400, "ยังไม่ได้ตั้งค่าการส่งอีเมล กรุณาติดต่อผู้ดูแล");
