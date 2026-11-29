@@ -307,5 +307,6 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderHi);
     st.me = await Shop.getMe();
     renderAll();
+    document.dispatchEvent(new Event('site:ready'));
   })();
 })();

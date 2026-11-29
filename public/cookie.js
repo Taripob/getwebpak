@@ -43,5 +43,8 @@
   document.addEventListener('lang:change', () => { draw(); const m = document.getElementById('pvM'); if (m && !m.hidden) policy(); });
 
   draw();
-  if (!read()) setTimeout(() => { bar().hidden = false; }, 700);
+  const introWill = (() => { try { return (location.pathname === '/' || location.pathname === '/index.html') && (!sessionStorage.getItem('ws_intro') || /[?&]intro\b/.test(location.search)); } catch (e) { return false; } })();
+  const showBar = () => { if (!read()) bar().hidden = false; };
+  if (introWill) { document.addEventListener('intro:done', () => setTimeout(showBar, 500), { once: true }); setTimeout(() => { if (!document.getElementById('intro')) showBar(); }, 9000); }
+  else setTimeout(showBar, 700);
 })();
