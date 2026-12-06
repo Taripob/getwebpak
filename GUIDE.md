@@ -177,3 +177,27 @@ function doPost(e) {
 - ดูตัวอย่างได้ทุกเมื่อด้วย `?season=on` หรือ `?season=off` ท้าย URL
 - ผู้ที่ตั้งเครื่องเป็น "ลดการเคลื่อนไหว" จะไม่เห็นหิมะและไฟกะพริบ
 - ใช้ปีหน้า: แก้ค่าวันที่ `FROM`/`TO`/`NEWYEAR` ในต้นไฟล์ `season.js`
+
+
+## 19. ย้ายมาใช้ Cloudflare (branch `cloudflare`)
+
+branch นี้รันบน Cloudflare Workers แทน Netlify: หน้าเว็บ = Workers Assets (ไม่จำกัดแบนด์วิดท์), ส่วนหลังบ้าน = `worker/api.mjs`, ข้อมูล = D1 (ตารางเดียวชื่อ `kv` สร้างเองอัตโนมัติ), รูป/สลิป/แพ็กเกจ = R2, ออกบิลทุกวัน = Cron Trigger ใน `wrangler.toml`
+
+### ขั้นตอนเปิดใช้งานครั้งแรก
+1. สมัคร https://dash.cloudflare.com ฟรี (ยังไม่ต้องใส่บัตร ไม่ต้องมีโดเมน)
+2. เมนูซ้าย **Workers & Pages → Create → Import a repository (Connect to Git)** → เลือก GitHub → เลือก repo `Taripob/getwebpak` → เลือก branch **cloudflare**
+3. ตั้งค่า build: ชื่อโปรเจกต์ `getwebpak`, Build command เว้นว่าง, Deploy command `npx wrangler deploy` แล้วกด Deploy
+4. ครั้งแรก Wrangler จะสร้างฐานข้อมูล D1 และที่เก็บไฟล์ R2 ให้เอง ถ้าขึ้น error ว่า R2 ต้องเปิดใช้ ให้ไปเมนู **R2** ในแดชบอร์ดกด Enable (ฟรี 10 GB) แล้วกด Retry deploy
+5. ตั้งค่าลับ: เปิดโปรเจกต์ **getwebpak → Settings → Variables and Secrets → Add** ชนิด **Secret** ทีละตัว (อย่าส่งค่าเหล่านี้ในแชท)
+   - `AUTH_SECRET` (สุ่มยาว 32 ตัวขึ้นไป), `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+   - ถ้าใช้: `GOOGLE_CLIENT_ID`, `LINE_CHANNEL_ID`, `LINE_CHANNEL_SECRET`, `MAIL_WEBHOOK_URL`, `MAIL_WEBHOOK_SECRET`
+   - ส่งอีเมลบน Cloudflare ใช้ได้เฉพาะแบบ Apps Script webhook (ข้อ 15) ส่วน SMTP/Gmail ตรงๆ ใช้ไม่ได้
+6. กด Deploy ซ้ำหนึ่งครั้ง (Deployments → Retry) ให้ค่าลับมีผล แล้วเปิดที่อยู่ `https://getwebpak.<ชื่อบัญชี>.workers.dev`
+7. เข้า `/admin` ล็อกอินด้วยอีเมล/รหัสที่ตั้งไว้ → ตั้งค่า (ชื่อร้าน พร้อมเพย์ ฯลฯ) → เพิ่มสินค้า
+
+### ข้อควรรู้
+- ข้อมูลเดิมบน Netlify ไม่ได้ย้ายมาอัตโนมัติ ไซต์ใหม่เริ่มว่าง ต้องตั้งค่าและลงสินค้าใหม่ (ถ้าของเดิมมีสมาชิกจริงที่ต้องการเก็บไว้ บอกผมให้ทำสคริปต์ย้ายข้อมูล)
+- ฟรี Workers จำกัด 100,000 request/วัน และ CPU 10 ms/request การเข้ารหัสรหัสผ่าน (scrypt) ตอนสมัคร/ล็อกอินใช้ CPU มากกว่านั้น ถ้าเจอ error 1102 หรือล็อกอินล่มเป็นช่วงๆ ให้อัปเกรด Workers Paid ($5/เดือน) ซึ่งเพิ่มเพดาน CPU
+- ทุกครั้งที่ push branch นี้ Cloudflare จะ deploy ให้เอง ไม่มีโควต้าจำนวนครั้ง และ branch อื่นจะได้ลิงก์ทดลองแยก
+- ผูกโดเมน .com ภายหลัง: โปรเจกต์ → Settings → Domains & Routes → Add → Custom domain (ซื้อที่ Cloudflare Registrar แล้วผูกอัตโนมัติ) จากนั้นเพิ่ม `https://โดเมน/line-callback` ใน LINE Developers และเพิ่มโดเมนใน Authorized JavaScript origins ของ Google
+- รันทดสอบในเครื่อง: `npm install`, คัดลอก `.dev.vars.example` เป็น `.dev.vars` แล้ว `npm run dev`

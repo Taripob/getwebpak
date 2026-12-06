@@ -1,4 +1,4 @@
-import { getStore } from "@netlify/blobs";
+import { getStore } from "./store.mjs";
 import crypto from "node:crypto";
 
 /* =====================================================================
@@ -97,6 +97,7 @@ function parseBirth(v) {
 const clean = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
 
 async function getMany(store, keys, type = "json") {
+  if (store.getMany && type === "json") return store.getMany(keys);
   const out = [];
   for (let i = 0; i < keys.length; i += 20) {
     const part = await Promise.all(keys.slice(i, i + 20).map((k) => store.get(k, { type }).catch(() => null)));
@@ -112,12 +113,12 @@ const b64u = (buf) => Buffer.from(buf).toString("base64url");
 
 function secret() {
   const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 16) throw new HttpError(500, "ยังไม่ได้ตั้งค่า AUTH_SECRET (อย่างน้อย 16 ตัวอักษร) ใน Netlify");
+  if (!s || s.length < 16) throw new HttpError(500, "ยังไม่ได้ตั้งค่า AUTH_SECRET (อย่างน้อย 16 ตัวอักษร) ในการตั้งค่าเซิร์ฟเวอร์ (Cloudflare)");
   return s;
 }
 function adminEmail() {
   const e = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-  if (!e) throw new HttpError(500, "ยังไม่ได้ตั้งค่า ADMIN_EMAIL ใน Netlify");
+  if (!e) throw new HttpError(500, "ยังไม่ได้ตั้งค่า ADMIN_EMAIL ในการตั้งค่าเซิร์ฟเวอร์ (Cloudflare)");
   return e;
 }
 function sign(payload) {
@@ -189,13 +190,13 @@ async function verifyAdminPassword(pw) {
   const cred = await D().get("credential", { type: "json" });
   if (cred && cred.salt && cred.hash) return safeEqual(scrypt(pw, cred.salt), cred.hash);
   const envPw = process.env.ADMIN_PASSWORD;
-  if (!envPw) throw new HttpError(500, "ยังไม่ได้ตั้งค่า ADMIN_PASSWORD ใน Netlify");
+  if (!envPw) throw new HttpError(500, "ยังไม่ได้ตั้งค่า ADMIN_PASSWORD ในการตั้งค่าเซิร์ฟเวอร์ (Cloudflare)");
   return safeEqual(pw, envPw);
 }
 
 /* จำกัดการลองซ้ำ (ต่อ IP) */
 const clientIp = (req, ctx) =>
-  String(req.headers.get("x-nf-client-connection-ip") || (ctx && ctx.ip) || "unknown").replace(/[^\w.:-]/g, "_").slice(0, 60);
+  String(req.headers.get("cf-connecting-ip") || req.headers.get("x-nf-client-connection-ip") || (ctx && ctx.ip) || "unknown").replace(/[^\w.:-]/g, "_").slice(0, 60);
 
 async function throttleCheck(ip, name, max, windowMs) {
   const rec = await D().get(`rl/${name}/${ip}`, { type: "json" });
@@ -1523,4 +1524,3 @@ export default async (req, context) => {
 };
 
 export { runBilling };
-export const config = { path: "/api/*" };

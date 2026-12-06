@@ -1,0 +1,4 @@
+# คัดลอกเป็น .dev.vars เพื่อรันในเครื่อง (npm run dev) ใส่ค่าที่มี # ไว้ในเครื่องหมายคำพูด
+AUTH_SECRET="สุ่มยาวอย่างน้อย 32 ตัวอักษร"
+ADMIN_EMAIL="you@example.com"
+ADMIN_PASSWORD="รหัสผ่านแอดมิน"

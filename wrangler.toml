@@ -1,0 +1,29 @@
+name = "getwebpak"
+main = "worker/index.mjs"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env"]
+
+# ไฟล์หน้าเว็บ (ฟรีไม่จำกัดแบนด์วิดท์) ส่วน /api/* ให้ Worker ทำงาน
+[assets]
+directory = "./public"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"
+run_worker_first = ["/api/*"]
+
+# ฐานข้อมูล: ไม่ต้องใส่ id ตอน deploy ครั้งแรก Wrangler สร้างให้เอง (ถ้าสร้างเองให้ใส่ database_id ตรงนี้ ดู GUIDE.md ข้อ 19)
+[[d1_databases]]
+binding = "DB"
+database_name = "getwebpak"
+
+# ที่เก็บไฟล์รูป สลิป และแพ็กเกจเว็บ (สร้างให้เองตอน deploy ครั้งแรกเช่นกัน)
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "getwebpak-files"
+
+# ออกบิลค่าธรรมเนียมผู้ขายทุกวันเที่ยงคืนเวลาไทย (17:00 UTC)
+[triggers]
+crons = ["0 17 * * *"]
+
+# ไม่ใช้ SMTP บน Workers
+[alias]
+nodemailer = "./worker/nodemailer-stub.mjs"
