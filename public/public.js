@@ -304,6 +304,7 @@
       return;
     }
     I18n.useDefault(st.settings.defaultLang);
+    if (window.Season) Season.set(st.settings.seasonMode);
     renderHi();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderHi);
     st.me = await Shop.getMe();

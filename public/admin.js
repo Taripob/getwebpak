@@ -368,6 +368,9 @@
       <div class="two">${row('feeL2', 'ค่าธรรมเนียม VIP (%)', 'type="number" min="0" max="30" step="0.5"')}${row('lockDays', 'ล็อกบัญชีผู้ขายเมื่อบิลค้างเกิน (วัน, 7–60)', 'type="number" min="7" max="60"')}</div>
       <div class="two">${row('freePosts', 'ผู้ไม่สมัคร: โพสขายได้ต่อเดือน', 'type="number" min="0"')}${row('freeBuys', 'ผู้ไม่สมัคร: ซื้อ/ดาวน์โหลดได้ต่อเดือน', 'type="number" min="0"')}</div>
       <p class="hint">ผู้ซื้อจ่ายเงินตรงถึงผู้ขาย ระบบคิดค่าธรรมเนียมจากยอดที่ผู้ขายกดยืนยันว่าได้รับเงิน และออกบิลวันที่ 1 ของเดือนถัดไป</p>
+      <div class="sep"></div><h2>ธีมเทศกาล คริสต์มาส &amp; ปีใหม่ 2027</h2>
+      <label class="field">หิมะตก ไฟประดับ แถบอวยพรและนับถอยหลังปีใหม่<select name="seasonMode">${[['auto', 'อัตโนมัติ (เปิดเอง 1 ธ.ค. 2026 ถึง 15 ม.ค. 2027)'], ['on', 'เปิดตลอด'], ['off', 'ปิด']].map(([v, n]) => `<option value="${v}" ${(s.seasonMode || 'auto') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <p class="hint">ดูตัวอย่างโดยเปิดหน้าแรกด้วย ?season=on ผู้ที่เปิดโหมดลดการเคลื่อนไหวในเครื่องจะไม่เห็นหิมะ</p>
       <div class="sep"></div><h2>ป๊อปอัพหน้าแรก (โปรโมชั่น/ทักทาย)</h2>
       <div class="two"><label class="field">สถานะ<select name="popupOn"><option value="on" ${s.popupOn !== 'off' ? 'selected' : ''}>เปิดใช้งาน</option><option value="off" ${s.popupOn === 'off' ? 'selected' : ''}>ปิด</option></select></label>
       <label class="field">แสดงบ่อยแค่ไหน<select name="popupFreq">${[['session', 'ครั้งเดียวต่อการเปิดเบราว์เซอร์'], ['day', 'วันละครั้ง'], ['always', 'ทุกครั้งที่เข้าหน้าแรก']].map(([v, n]) => `<option value="${v}" ${(s.popupFreq || 'session') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>

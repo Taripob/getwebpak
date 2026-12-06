@@ -32,6 +32,7 @@ const DEFAULT_SETTINGS = {
   freePosts: "2",
   freeBuys: "2",
   lockDays: "15",
+  seasonMode: "auto",
   popupOn: "on",
   popupFreq: "session",
   popupTag: "",
@@ -1455,6 +1456,7 @@ export default async (req, context) => {
         clamp("feeFree", 0, 30, 10, 0.5); clamp("feeL1", 0, 30, 8, 0.5); clamp("feeL2", 0, 30, 5, 0.5);
         clamp("freePosts", 0, 999, 2, 1); clamp("freeBuys", 0, 999, 2, 1); clamp("lockDays", 7, 60, 15, 1);
         out.promptpayId = String(out.promptpayId).replace(/[^\d]/g, "");
+        out.seasonMode = ["on", "off"].includes(b.seasonMode) ? b.seasonMode : "auto";
         out.popupOn = b.popupOn === "off" ? "off" : "on";
         out.popupFreq = ["session", "day", "always"].includes(b.popupFreq) ? b.popupFreq : "session";
         out.popupImg = IMG_URL.test(String(b.popupImg || "")) ? String(b.popupImg) : "";

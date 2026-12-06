@@ -570,3 +570,22 @@ html[lang="lo"] body{line-height:1.8}
   .usr .usr-n,.usr .usr-s{display:none}
   .usr-i{display:block;font:700 16px/1 var(--f-head)}
 }
+
+/* ---------- ธีมเทศกาล: คริสต์มาส & ปีใหม่ 2027 (เปิดโดย season.js) ---------- */
+:root[data-season=xmas]{--pop:#D7263D;--pop-soft:#FDE7EA;--gold:#F2C45A}
+:root[data-season=xmas][data-theme=dark]{--pop:#FF6B7F;--pop-soft:#3B1824}
+.ssb{display:flex;align-items:center;justify-content:center;gap:10px 14px;flex-wrap:wrap;padding:7px 44px 7px 16px;position:relative;background:#0F4D3A;color:#FBEFC8;font-size:14px;line-height:1.45;text-align:center}
+.ssb-i{color:#F2C45A}
+.ssb-t{font-weight:600}
+.ssb-n{padding:2px 10px;border-radius:999px;background:rgba(242,196,90,.18);color:#F8DE92;font-size:13px;font-variant-numeric:tabular-nums}
+.ssb-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:none;color:#FBEFC8;font-size:22px;line-height:1;cursor:pointer}
+.ssb-x:hover{background:rgba(255,255,255,.12)}
+.ss-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:45}
+.ss-lights{position:absolute;left:0;right:0;top:100%;height:26px;pointer-events:none;overflow:hidden}
+.ss-lights::before,.ss-lights::after{content:"";position:absolute;inset:0;background-repeat:repeat-x;background-size:72px 26px}
+.ss-lights::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='26'%3E%3Cpath d='M0 3 Q18 9 36 3 T72 3' fill='none' stroke='%23566' stroke-width='1.2'/%3E%3Cg%3E%3Cpath d='M9 6.2v3' stroke='%23566' stroke-width='2'/%3E%3Cellipse cx='9' cy='13' rx='3.4' ry='5' fill='%23D7263D'/%3E%3Cpath d='M45 6.2v3' stroke='%23566' stroke-width='2'/%3E%3Cellipse cx='45' cy='13' rx='3.4' ry='5' fill='%23F2C45A'/%3E%3C/g%3E%3C/svg%3E");animation:ssA 2.6s ease-in-out infinite}
+.ss-lights::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='26'%3E%3Cg%3E%3Cpath d='M27 6.2v3' stroke='%23566' stroke-width='2'/%3E%3Cellipse cx='27' cy='13' rx='3.4' ry='5' fill='%231FA37A'/%3E%3Cpath d='M63 6.2v3' stroke='%23566' stroke-width='2'/%3E%3Cellipse cx='63' cy='13' rx='3.4' ry='5' fill='%232F5BFF'/%3E%3C/g%3E%3C/svg%3E");animation:ssB 2.6s ease-in-out infinite}
+@keyframes ssA{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes ssB{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ss-lights::before,.ss-lights::after{animation:none}}
+@media (max-width:430px){.ssb{font-size:13px;padding-left:12px}}
