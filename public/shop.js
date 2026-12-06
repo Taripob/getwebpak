@@ -241,7 +241,7 @@
     const m = payModal();
     let s;
     try { s = (await U.pub()).settings; } catch (e) { toast(e.message, true); return; }
-    if (order.payTo) s = { promptpayId: order.payTo.pp, accountName: order.payTo.accName || order.sellerName, bankInfo: '' };
+    if (order.payTo) s = { promptpayId: order.payTo.pp || '', accountName: order.payTo.accName || order.sellerName, bankInfo: order.payTo.bankNo ? ((order.payTo.bankName || '') + ' ' + order.payTo.bankNo).trim() : '', bankNo: order.payTo.bankNo || '' };
     let qr = '';
     if (s.promptpayId) {
       try { qr = PromptPay.svg(PromptPay.payload(s.promptpayId, order.amount)); } catch (e) { qr = ''; }
@@ -250,7 +250,7 @@
     const rows = [];
     if (s.promptpayId) rows.push([T('p.pp'), PromptPay.pretty(s.promptpayId)]);
     if (s.accountName) rows.push([T('p.ac'), s.accountName]);
-    if (s.bankInfo) rows.push([T('p.bk'), s.bankInfo]);
+    if (s.bankInfo) rows.push([T('p.bk'), s.bankInfo, s.bankNo || String(s.bankInfo).replace(/\D/g, '')]);
     rows.push([T('p.rf'), order.code]);
     body.innerHTML = `
       <h3 class="mh">${esc(T('p.t'))}</h3>
@@ -258,8 +258,8 @@
         <div><small class="muted">${esc(T('p.it'))}</small><div class="pt">${esc(order.title)}</div></div>
         <div class="amt">฿${money(order.amount)}</div>
       </div>
-      ${qr ? `<div class="qr">${qr}</div><p class="center muted sm">${esc(T('p.sc'))}</p>` : `<p class="muted" style="margin-top:12px">${esc(T('p.na'))}</p>`}
-      <dl class="kv sel">${rows.map((r) => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>
+      ${qr ? `<div class="qr">${qr}</div><p class="center muted sm">${esc(T('p.sc'))}</p>` : s.bankInfo ? `<p class="center muted sm" style="margin-top:12px">${esc(T('p.bt'))}</p>` : `<p class="muted" style="margin-top:12px">${esc(T('p.na'))}</p>`}
+      <dl class="kv sel">${rows.map((r) => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}${r[2] ? ` <button type="button" class="btn btn-soft btn-sm cpy" data-cp="${esc(r[2])}">${esc(T('p.cp'))}</button>` : ''}</dd>`).join('')}</dl>
       <div class="sep" style="height:1px;background:var(--line);margin:14px 0"></div>
       <h4 style="margin-bottom:10px">${esc(T('p.sl'))}</h4>
       ${order.hasSlip ? `<p class="tag tag-ok" style="margin-bottom:10px;white-space:normal">${esc(T('p.st', { d: fmtDT(order.slipAt) }))}</p>` : ''}
@@ -269,6 +269,7 @@
       <button class="btn btn-primary btn-block" id="slipGo" type="button" disabled style="margin-top:10px">${esc(T('p.sd'))}</button>
       <p class="hint" style="margin-top:10px">${esc(T('p.wt', { c: order.code }))}</p>`;
 
+    body.querySelectorAll('.cpy').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.cp); b.textContent = T('p.cd'); setTimeout(() => { b.textContent = T('p.cp'); }, 1500); } catch (e) { /* ไม่รองรับ */ } }));
     let file = null;
     const go = $('#slipGo', body), inp = $('#slipF', body), prev = $('#slipPrev', body), err = $('#slipErr', body);
     inp.addEventListener('change', () => {

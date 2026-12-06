@@ -302,7 +302,7 @@ async function buildListing(plans, adminP, sellerP, now) {
     const lv = activeLevel(o, now);
     const rank = lv > 0 ? (Number(o.planPrice) || (lv === 2 ? 2199 : 299)) : 0;
     const pu = publicProduct(p);
-    pu.canBuy = pu.canBuy && !!o.seller.pp;
+    pu.canBuy = pu.canBuy && sellerPayOk(o.seller);
     rows.push({ ...pu, sellerName: o.name, rank, badgeLevel: lv, house: false });
   }
   rows.sort((a, b) => (b.rank - a.rank) || (a.house && b.house ? a.sort_order - b.sort_order : b.created_at - a.created_at));
@@ -580,12 +580,13 @@ async function otpCheck(u, purpose, code, now) {
   await D().delete(k).catch(() => {});
 }
 
+const sellerPayOk = (x) => !!(x && (x.pp || (x.bankNo && x.bankName)));
 const pubUser = (u) => ({
   id: u.id, email: u.email, name: u.name, phone: u.phone || "", line: u.line || "", birth: u.birth || "",
   level: activeLevel(u), expiresAt: u.expiresAt || 0, planId: u.planId || "",
   owned: u.owned || [], banned: !!u.banned, createdAt: u.createdAt || 0,
   consentOk: !!(u.consent && u.consent.v === TERMS_VERSION), consentV: (u.consent && u.consent.v) || "", consentAt: (u.consent && u.consent.at) || 0, mkt: !!(u.consent && u.consent.mkt),
-  seller: u.seller ? { on: !!u.seller.on, pp: u.seller.pp || "", accName: u.seller.accName || "", locked: !!u.seller.locked, lockReason: u.seller.lockReason || "" } : { on: false, pp: "", accName: "", locked: false, lockReason: "" },
+  seller: u.seller ? { on: !!u.seller.on, pp: u.seller.pp || "", bankName: u.seller.bankName || "", bankNo: u.seller.bankNo || "", accName: u.seller.accName || "", locked: !!u.seller.locked, lockReason: u.seller.lockReason || "" } : { on: false, pp: "", bankName: "", bankNo: "", accName: "", locked: false, lockReason: "" },
 });
 
 async function memberAuth(req) {
@@ -920,9 +921,9 @@ export default async (req, context) => {
           if (p.ownerId) {
             if (p.priceNum === 0) throw new HttpError(400, "รายการนี้ดาวน์โหลดฟรี ไม่ต้องซื้อ");
             const o = await D().get("u/" + p.ownerId, { type: "json" });
-            if (!o || o.banned || !o.seller || !o.seller.on || o.seller.locked || !o.seller.pp) throw new HttpError(404, "ผู้ขายรายนี้ยังไม่พร้อมรับออเดอร์");
+            if (!o || o.banned || !o.seller || !o.seller.on || o.seller.locked || !sellerPayOk(o.seller)) throw new HttpError(404, "ผู้ขายรายนี้ยังไม่พร้อมรับออเดอร์");
             if (o.id === u.id) throw new HttpError(400, "ซื้อโพสของตัวเองไม่ได้");
-            seller = { sellerId: o.id, sellerName: o.name, payTo: { pp: o.seller.pp, accName: o.seller.accName || "" } };
+            seller = { sellerId: o.id, sellerName: o.name, payTo: { pp: o.seller.pp || "", accName: o.seller.accName || "", bankName: o.seller.bankName || "", bankNo: o.seller.bankNo || "" } };
           } else if (!(p.priceNum > 0)) throw new HttpError(404, "สินค้านี้ยังไม่เปิดให้ซื้อ กรุณาติดต่อผ่าน LINE");
           if ((u.owned || []).includes(p.id)) throw new HttpError(409, "คุณซื้อแพ็กเกจนี้แล้ว ไปที่หน้าสมาชิกเพื่อดาวน์โหลด");
           const qd = await getQuota(u.id, now);
@@ -1019,9 +1020,16 @@ export default async (req, context) => {
         if (m === "POST" && path === "/member/seller") {
           const b = await readJson(req);
           const pp = String(b.promptpayId || "").replace(/\D/g, "");
-          if (![10, 13, 15].includes(pp.length)) throw new HttpError(400, "เลขพร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขบัตร/เลขนิติบุคคล 13 หลัก");
+          const bankNo = String(b.bankNo || "").replace(/\D/g, "");
+          const bankName = clean(b.bankName, 40);
+          const accName = clean(b.accountName, 80);
+          if (pp && ![10, 13, 15].includes(pp.length)) throw new HttpError(400, "เลขพร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลขบัตร/เลขนิติบุคคล 13 หลัก");
+          if (bankNo && (bankNo.length < 10 || bankNo.length > 15)) throw new HttpError(400, "เลขบัญชีธนาคารต้องมี 10-15 หลัก");
+          if (bankNo && !bankName) throw new HttpError(400, "กรุณาระบุชื่อธนาคาร");
+          if (!pp && !bankNo) throw new HttpError(400, "กรุณากรอกพร้อมเพย์ หรือเลขบัญชีธนาคาร อย่างน้อยหนึ่งช่องทาง");
+          if (bankNo && !accName) throw new HttpError(400, "กรุณากรอกชื่อบัญชี (ต้องตรงกับเจ้าของบัญชีที่รับเงิน)");
           if (!(u.seller && u.seller.on) && b.accept !== true) throw new HttpError(400, "กรุณายอมรับเงื่อนไขการเป็นผู้ขาย");
-          u.seller = { ...(u.seller || {}), on: true, pp, accName: clean(b.accountName, 80), termsAt: (u.seller && u.seller.termsAt) || now };
+          u.seller = { ...(u.seller || {}), on: true, pp, bankName: bankNo ? bankName : "", bankNo, accName, termsAt: (u.seller && u.seller.termsAt) || now };
           await D().setJSON("u/" + u.id, u);
           return json({ user: pubUser(u) });
         }
@@ -1066,7 +1074,7 @@ export default async (req, context) => {
           const c = sanitizeProduct(await readJson(req));
           const old = c.id ? await D().get("sp/" + c.id, { type: "json" }) : null;
           if (c.id && (!old || old.ownerId !== u.id)) throw new HttpError(404, "ไม่พบโพสนี้");
-          if (c.priceNum > 0 && !(u.seller && u.seller.pp)) throw new HttpError(400, "กรุณาตั้งค่าพร้อมเพย์ผู้ขายก่อนตั้งราคา");
+          if (c.priceNum > 0 && !sellerPayOk(u.seller)) throw new HttpError(400, "กรุณาตั้งค่าช่องทางรับเงิน (พร้อมเพย์หรือบัญชีธนาคาร) ก่อนตั้งราคา");
           let qd = null;
           if (!old) {
             qd = await getQuota(u.id, now);

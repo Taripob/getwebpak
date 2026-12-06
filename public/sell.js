@@ -17,12 +17,19 @@
       <button class="btn btn-ghost btn-block" type="button" data-auth="reg">${esc(T('a.reg'))}</button></div></div>`;
   }
 
+function payFields(sl) {
+    sl = sl || {};
+    return `<label class="field">${esc(T('sx.on.pp'))}<input name="promptpayId" inputmode="numeric" maxlength="20" value="${esc(sl.pp || '')}"><small class="hint">${esc(T('sx.on.pph'))}</small></label>
+        <div class="two"><label class="field">${esc(T('sx.on.bn'))}<input name="bankName" maxlength="40" value="${esc(sl.bankName || '')}"></label>
+        <label class="field">${esc(T('sx.on.bno'))}<input name="bankNo" inputmode="numeric" maxlength="20" value="${esc(sl.bankNo || '')}"></label></div>
+        <label class="field">${esc(T('sx.on.ac'))}<input name="accountName" maxlength="80" value="${esc(sl.accName || '')}"><small class="hint">${esc(T('sx.on.bnoh'))}</small></label>`;
+  }
+
   function onboardView() {
     $('#logout').hidden = false;
     app.innerHTML = `<h1>${esc(T('sx.on.t'))}</h1>
       <section class="panel" style="max-width:620px;margin-top:16px"><form id="onF" class="stack">
-        <label class="field">${esc(T('sx.on.pp'))}<input name="promptpayId" inputmode="numeric" maxlength="20" required><small class="hint">${esc(T('sx.on.pph'))}</small></label>
-        <label class="field">${esc(T('sx.on.ac'))}<input name="accountName" maxlength="80"></label>
+        ${payFields()}
         <label class="chk"><input type="checkbox" name="accept" required><span>${esc(T('sx.on.terms', { a: S.feeFree, b: S.feeL1, c: S.feeL2, d: S.lockDays }))}</span></label>
         <p class="err" role="alert"></p>
         <button class="btn btn-primary" type="submit">${esc(T('sx.on.go'))}</button></form></section>`;
@@ -70,6 +77,8 @@
           ${noQuota ? `<a class="sm" href="/#plans">${esc(T('sx.up'))}</a>` : ''}</div>
         <div class="panel"><b>${esc(T('sx.fee', { p: ov.feePct }))}</b><p class="muted sm" style="margin-top:6px">${esc(T('sx.mo', { s: money(ov.month.sales), c: ov.month.count, f: money(ov.month.fee) }))}</p></div>
       </div>
+      <section class="panel" id="payP"><h2>${esc(T('sx.pay.t'))}</h2><p class="muted sm">${esc(T('sx.pay.s'))}</p>
+        <form id="payF" class="stack" style="max-width:560px;margin-top:10px">${payFields(u.seller)}<p class="err" role="alert"></p><button class="btn btn-soft btn-sm" type="submit">${esc(T('sx.pay.go'))}</button></form></section>
       <section class="panel" id="postsP"><h2>${esc(T('sx.p.t'))}</h2>
         <button class="btn btn-primary btn-sm" type="button" id="newP" ${u.seller.locked ? 'disabled' : ''}>${esc(T('sx.new'))}</button>
         <div style="margin-top:14px">${ov.posts.length ? `<div class="list">${ov.posts.map(postRow).join('')}</div>` : `<div class="empty">${esc(T('sx.empty'))}</div>`}</div></section>
@@ -158,14 +167,15 @@
 
   document.addEventListener('submit', async (e) => {
     const f = e.target;
-    if (f.id !== 'onF' && f.id !== 'pF') return;
+    if (f.id !== 'onF' && f.id !== 'pF' && f.id !== 'payF') return;
     e.preventDefault();
     const err = f.querySelector('.err'); err.textContent = '';
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     try {
       const fd = new FormData(f);
-      if (f.id === 'onF') {
-        await A('/member/seller', { method: 'POST', json: { promptpayId: fd.get('promptpayId'), accountName: fd.get('accountName'), accept: fd.get('accept') === 'on' } });
+      if (f.id === 'onF' || f.id === 'payF') {
+        await A('/member/seller', { method: 'POST', json: { promptpayId: fd.get('promptpayId'), bankName: fd.get('bankName'), bankNo: fd.get('bankNo'), accountName: fd.get('accountName'), accept: f.id === 'onF' ? fd.get('accept') === 'on' : undefined } });
+        if (f.id === 'payF') toast(T('sx.saved'));
         await load();
       } else {
         const file = $('#pkgF').files[0];
