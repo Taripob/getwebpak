@@ -335,8 +335,12 @@
 
   /* ---------- ตลาดผู้ขาย ---------- */
   async function tMarket(pane) {
-    const [iv, sp] = await Promise.all([A('/admin/invoices'), A('/admin/sellerposts')]);
-    pane.innerHTML = `<div class="box"><h2>บิลค่าธรรมเนียมผู้ขาย</h2>
+    const [iv, sp, kc] = await Promise.all([A('/admin/invoices'), A('/admin/sellerposts'), A('/admin/kyc')]);
+    st.kyc = kc.items;
+    pane.innerHTML = `<div class="box" style="margin-bottom:20px"><h2>ยืนยันตัวผู้ขาย (รอตรวจ ${kc.items.length})</h2>
+      ${kc.items.length ? `<div class="list">${kc.items.map((x) => `<div class="li"><div class="grow"><div class="t">${esc(x.fullName)}</div><div class="s">${esc(x.email)} • ส่งเมื่อ ${esc(fmtDT(x.submittedAt))}</div></div><div class="acts"><button class="btn btn-primary btn-sm" type="button" data-kyc="${esc(x.id)}">ตรวจสอบ</button></div></div>`).join('')}</div>` : '<div class="empty">ไม่มีคำขอที่รอตรวจ</div>'}
+      <p class="hint">รูปเอกสารจะถูกลบอัตโนมัติทันทีที่คุณกดอนุมัติหรือไม่อนุมัติ ผู้ขายที่ยังไม่ผ่านจะเปิดรับออเดอร์ไม่ได้ (ปิดเงื่อนไขได้ที่ตั้งค่า)</p></div>
+    <div class="box"><h2>บิลค่าธรรมเนียมผู้ขาย</h2>
       <div class="row" style="margin-bottom:10px"><button class="btn btn-soft btn-sm" type="button" data-mk="bill">ออกบิล/ตรวจค้างชำระตอนนี้</button></div>
       ${iv.invoices.length ? `<div class="list">${iv.invoices.map((v) => `<div class="li"><div class="grow"><div class="t">${esc(v.name)} • ${esc(v.month)}</div><div class="s">${esc(v.email)} • ยอดขาย ฿${money(v.sales)} (${v.count}) • ค่าธรรมเนียม ฿${money(v.fee)} • ครบกำหนด ${esc(fmtDate(v.dueAt))}</div></div>
         <span class="tag ${v.status === 'paid' ? 'tag-ok' : 'tag-bad'}">${v.status === 'paid' ? 'ชำระแล้ว' : 'ค้างชำระ'}</span>${v.locked ? '<span class="tag tag-bad">ถูกล็อก</span>' : ''}</div>`).join('')}</div>` : '<div class="empty">ยังไม่มีบิล</div>'}
@@ -349,6 +353,17 @@
 
   /* ---------- ตั้งค่า ---------- */
   async function tSettings(pane) {
+    await tSettings0(pane);
+    pane.insertAdjacentHTML('beforeend', `<div class="box" style="margin-top:20px"><h2>สำรองและกู้คืนข้อมูล</h2>
+      <p class="hint">ไฟล์สำรองรวมสมาชิก ออเดอร์ สินค้า การตั้งค่า (ไม่รวมรูป สลิป และไฟล์แพ็กเกจ) <b>มีข้อมูลส่วนบุคคลและรหัสที่เข้ารหัสแล้ว เก็บเป็นความลับ</b> แนะนำให้ดาวน์โหลดทุกสัปดาห์และเก็บไว้ในที่ปลอดภัย</p>
+      <div class="row" style="margin:10px 0"><button class="btn btn-soft btn-sm" type="button" id="bkBtn">ดาวน์โหลดไฟล์สำรอง</button></div>
+      <div class="sep"></div><h3>กู้คืนจากไฟล์สำรอง</h3>
+      <p class="hint">เขียนทับข้อมูลที่มีคีย์ตรงกัน ไม่ลบข้อมูลที่ไม่อยู่ในไฟล์ ใช้เมื่อข้อมูลเสียหายเท่านั้น</p>
+      <div class="two"><label class="field">ไฟล์สำรอง (.json)<input type="file" id="rsFile" accept="application/json,.json"></label>
+      <label class="field">พิมพ์ RESTORE เพื่อยืนยัน<input id="rsConf" autocomplete="off" placeholder="RESTORE"></label></div>
+      <button class="btn btn-danger btn-sm" type="button" id="rsBtn">กู้คืนข้อมูล</button></div>`);
+  }
+  async function tSettings0(pane) {
     st.data = await A('/admin/data');
     const s = st.data.settings;
     const row = (k, label, extra) => `<label class="field">${label}<input name="${k}" value="${esc(s[k])}" maxlength="1000" ${extra || ''}></label>`;
@@ -371,6 +386,8 @@
       <div class="sep"></div><h2>ธีมเทศกาล คริสต์มาส &amp; ปีใหม่ 2027</h2>
       <label class="field">หิมะตก ไฟประดับ แถบอวยพรและนับถอยหลังปีใหม่<select name="seasonMode">${[['auto', 'อัตโนมัติ (เปิดเอง 1 ธ.ค. 2026 ถึง 15 ม.ค. 2027)'], ['on', 'เปิดตลอด'], ['off', 'ปิด']].map(([v, n]) => `<option value="${v}" ${(s.seasonMode || 'auto') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <p class="hint">ดูตัวอย่างโดยเปิดหน้าแรกด้วย ?season=on ผู้ที่เปิดโหมดลดการเคลื่อนไหวในเครื่องจะไม่เห็นหิมะ</p>
+      <div class="sep"></div><h2>ความปลอดภัยของตลาดผู้ขาย</h2>
+      <label class="field">ผู้ขายต้องยืนยันตัวตนก่อนเปิดรับออเดอร์<select name="sellerVerify">${[['on', 'เปิด (แนะนำ)'], ['off', 'ปิด (ผู้ขายขายได้ทันทีโดยไม่ตรวจ)']].map(([v, n]) => `<option value="${v}" ${(s.sellerVerify || 'on') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <div class="sep"></div><h2>ป๊อปอัพหน้าแรก (โปรโมชั่น/ทักทาย)</h2>
       <div class="two"><label class="field">สถานะ<select name="popupOn"><option value="on" ${s.popupOn !== 'off' ? 'selected' : ''}>เปิดใช้งาน</option><option value="off" ${s.popupOn === 'off' ? 'selected' : ''}>ปิด</option></select></label>
       <label class="field">แสดงบ่อยแค่ไหน<select name="popupFreq">${[['session', 'ครั้งเดียวต่อการเปิดเบราว์เซอร์'], ['day', 'วันละครั้ง'], ['always', 'ทุกครั้งที่เข้าหน้าแรก']].map(([v, n]) => `<option value="${v}" ${(s.popupFreq || 'session') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
@@ -449,6 +466,60 @@
   }
 
   /* ---------- events ---------- */
+  async function openKyc(id) {
+    const x = (st.kyc || []).find((y) => y.id === id);
+    if (!x) return;
+    const b = modal(`<h3 class="mh">ตรวจสอบตัวตนผู้ขาย</h3>
+      <dl class="kv"><dt>ชื่อที่ผู้ขายกรอก</dt><dd><b>${esc(x.fullName)}</b></dd><dt>ชื่อบัญชีรับเงิน</dt><dd><b>${esc(x.accName || '-')}</b></dd><dt>พร้อมเพย์</dt><dd>${esc(x.pp || '-')}</dd><dt>ธนาคาร</dt><dd>${esc(x.bankName ? x.bankName + ' ' + x.bankNo : '-')}</dd><dt>บัญชีสมาชิก</dt><dd>${esc(x.name)} • ${esc(x.email)}</dd></dl>
+      <p class="hint">ตรวจให้ครบ: 1) ชื่อบนบัตร = ชื่อที่กรอก = ชื่อบัญชีรับเงิน 2) บัตรชัดเจน ไม่ตัดต่อ ไม่หมดอายุ 3) หลักฐานบัญชีมีเลขบัญชี/พร้อมเพย์ตรงกับที่ผู้ขายตั้งไว้</p>
+      <div class="muted" id="kyId">กำลังโหลดรูปบัตร…</div><div class="muted" id="kyBk" style="margin-top:10px">กำลังโหลดหลักฐานบัญชี…</div>
+      <label class="field" style="margin-top:14px">เหตุผล (จำเป็นเมื่อไม่อนุมัติ จะแสดงให้ผู้ขายเห็น)<input id="kyNote" maxlength="200"></label>
+      <div class="row" style="margin-top:14px"><button class="btn btn-primary grow" type="button" id="kyOk">อนุมัติ</button><button class="btn btn-danger grow" type="button" id="kyNo">ไม่อนุมัติ</button></div>`);
+    for (const [kind, box] of [['id', 'kyId'], ['bank', 'kyBk']]) {
+      try {
+        const res = await A('/admin/kyc/file?uid=' + encodeURIComponent(id) + '&kind=' + kind, { raw: true });
+        $('#' + box, b).innerHTML = `<img class="slip-img" src="${URL.createObjectURL(await res.blob())}" alt="">`;
+      } catch (e) { $('#' + box, b).textContent = e.message; }
+    }
+    const decide = (approve) => async function () {
+      const note = $('#kyNote', b).value.trim();
+      if (!approve && !note) { toast('กรุณาใส่เหตุผลที่ไม่อนุมัติ', true); return; }
+      this.disabled = true;
+      try { await A('/admin/kyc/decide', { method: 'POST', json: { uid: id, approve, note } }); toast(approve ? 'อนุมัติแล้ว' : 'ปฏิเสธแล้ว'); closeMod(); render(); }
+      catch (e) { toast(e.message, true); this.disabled = false; }
+    };
+    $('#kyOk', b).addEventListener('click', decide(true));
+    $('#kyNo', b).addEventListener('click', decide(false));
+  }
+
+  document.addEventListener('click', async (e) => {
+    const k = e.target.closest('[data-kyc]');
+    if (k) { openKyc(k.dataset.kyc); return; }
+    if (e.target.id === 'bkBtn') {
+      e.target.disabled = true;
+      try {
+        const res = await A('/admin/backup', { raw: true });
+        const blob = await res.blob(), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'getwebpak-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a); a.click(); a.remove(); toast('ดาวน์โหลดไฟล์สำรองแล้ว เก็บไว้ในที่ปลอดภัย');
+      } catch (ex) { toast(ex.message, true); }
+      e.target.disabled = false; return;
+    }
+    if (e.target.id === 'rsBtn') {
+      const f = $('#rsFile').files[0];
+      if (!f) { toast('กรุณาเลือกไฟล์สำรอง', true); return; }
+      if ($('#rsConf').value.trim() !== 'RESTORE') { toast('พิมพ์ RESTORE เพื่อยืนยัน', true); return; }
+      if (!confirm('ยืนยันกู้คืนข้อมูลจากไฟล์นี้? ข้อมูลที่ตรงกันจะถูกเขียนทับ')) return;
+      e.target.disabled = true;
+      try {
+        const data = JSON.parse(await f.text()); data.confirm = 'RESTORE';
+        const r = await A('/admin/restore', { method: 'POST', json: data });
+        toast('กู้คืนแล้ว ' + r.restored + ' รายการ');
+      } catch (ex) { toast(ex.message, true); }
+      e.target.disabled = false;
+    }
+  });
+
   document.addEventListener('click', (e) => {
     const t = e.target;
     const tab = t.closest('[data-tab]');

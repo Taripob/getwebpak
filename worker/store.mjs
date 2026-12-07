@@ -33,6 +33,23 @@ function dataStore() {
     async setJSON(key, obj) { await db.prepare("INSERT INTO kv (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(key, JSON.stringify(obj)).run(); },
     async set(key, data) { await db.prepare("INSERT INTO kv (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(key, typeof data === "string" ? data : JSON.stringify(data)).run(); },
     async delete(key) { await db.prepare("DELETE FROM kv WHERE k = ?1").bind(key).run(); },
+    async dumpAll(skip = []) {
+      const out = []; let last = "";
+      for (;;) {
+        const { results } = await db.prepare("SELECT k, v FROM kv WHERE k > ?1 ORDER BY k LIMIT 1000").bind(last).all();
+        if (!results.length) break;
+        for (const r of results) if (!skip.some((p) => r.k.startsWith(p))) { try { out.push([r.k, JSON.parse(r.v)]); } catch { /* ข้ามค่าที่ไม่ใช่ JSON */ } }
+        last = results[results.length - 1].k;
+        if (results.length < 1000) break;
+      }
+      return out;
+    },
+    async setMany(entries) {
+      await ensure(raw);
+      for (let i = 0; i < entries.length; i += 50) {
+        await raw.batch(entries.slice(i, i + 50).map(([k, v]) => raw.prepare("INSERT INTO kv (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(k, JSON.stringify(v))));
+      }
+    },
     async list({ prefix = "" } = {}) {
       const { results } = await db.prepare("SELECT k FROM kv WHERE k >= ?1 AND k < ?2 ORDER BY k").bind(prefix, prefix + "￿").all();
       return { blobs: results.map((r) => ({ key: r.k, etag: "" })), directories: [] };

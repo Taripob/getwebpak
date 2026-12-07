@@ -589,3 +589,6 @@ html[lang="lo"] body{line-height:1.8}
 @keyframes ssB{0%,100%{opacity:.45}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ss-lights::before,.ss-lights::after{animation:none}}
 @media (max-width:430px){.ssb{font-size:13px;padding-left:12px}}
+
+/* รูปเอกสารยืนยันตัวผู้ขายในหน้าแอดมิน: จำกัดความสูงให้เห็นปุ่มอนุมัติโดยไม่ต้องเลื่อนไกล */
+#kyId img,#kyBk img{max-height:300px;width:auto;max-width:100%;border-radius:12px;display:block}

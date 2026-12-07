@@ -65,6 +65,25 @@ function payFields(sl) {
       ${paid ? '' : `<div class="acts"><button class="btn btn-primary btn-sm" type="button" data-inv="${esc(v.month)}">${esc(T('sx.i.pay'))}</button></div>`}</div>`;
   }
 
+  function kycPanel(u) {
+    const k = u.seller.kyc || { status: 'none' };
+    const stt = k.status;
+    const head = `<h2>${esc(T('sx.kyc.t'))} ${stt === 'approved' ? `<span class="tag tag-ok">${esc(T('sx.kyc.ok'))}</span>` : stt === 'pending' ? `<span class="tag tag-mute">${esc(T('sx.kyc.pd'))}</span>` : `<span class="tag tag-bad">${esc(T('sx.kyc.no'))}</span>`}</h2>`;
+    if (stt === 'approved') return `<section class="panel" id="kycP">${head}<p class="muted sm">${esc(T('sx.kyc.okd'))}</p></section>`;
+    if (stt === 'pending') return `<section class="panel" id="kycP">${head}<p class="muted sm">${esc(T('sx.kyc.pdd'))}</p></section>`;
+    return `<section class="panel" id="kycP">${head}
+      <p class="muted sm">${esc(T('sx.kyc.d'))}</p>
+      ${stt === 'rejected' && k.note ? `<div class="warnbox" role="alert">${esc(T('sx.kyc.rj'))} ${esc(k.note)}</div>` : ''}
+      ${k.note && stt === 'none' ? `<div class="warnbox" role="alert">${esc(k.note)}</div>` : ''}
+      <form id="kycF" class="stack" style="max-width:560px;margin-top:10px">
+        <label class="field">${esc(T('sx.kyc.nm'))}<input name="fullName" maxlength="100" value="${esc(k.fullName || '')}" required><small class="hint">${esc(T('sx.kyc.nmh'))}</small></label>
+        <label class="field">${esc(T('sx.kyc.id'))}<input type="file" id="kycId" accept="image/*"><small class="hint" id="kycIdS">${esc(k.hasId ? T('sx.kyc.att') : T('sx.kyc.idh'))}</small></label>
+        <label class="field">${esc(T('sx.kyc.bk'))}<input type="file" id="kycBank" accept="image/*"><small class="hint" id="kycBkS">${esc(k.hasBank ? T('sx.kyc.att') : T('sx.kyc.bkh'))}</small></label>
+        <label class="check"><input type="checkbox" name="consent" required> <span>${esc(T('sx.kyc.cs'))}</span></label>
+        <p class="err" role="alert"></p><button class="btn btn-primary btn-sm" type="submit">${esc(T('sx.kyc.go'))}</button>
+      </form></section>`;
+  }
+
   function dashView() {
     const u = ov.user, q = ov.quota;
     $('#logout').hidden = false;
@@ -77,6 +96,7 @@ function payFields(sl) {
           ${noQuota ? `<a class="sm" href="/#plans">${esc(T('sx.up'))}</a>` : ''}</div>
         <div class="panel"><b>${esc(T('sx.fee', { p: ov.feePct }))}</b><p class="muted sm" style="margin-top:6px">${esc(T('sx.mo', { s: money(ov.month.sales), c: ov.month.count, f: money(ov.month.fee) }))}</p></div>
       </div>
+      ${kycPanel(u)}
       <section class="panel" id="payP"><h2>${esc(T('sx.pay.t'))}</h2><p class="muted sm">${esc(T('sx.pay.s'))}</p>
         <form id="payF" class="stack" style="max-width:560px;margin-top:10px">${payFields(u.seller)}<p class="err" role="alert"></p><button class="btn btn-soft btn-sm" type="submit">${esc(T('sx.pay.go'))}</button></form></section>
       <section class="panel" id="postsP"><h2>${esc(T('sx.p.t'))}</h2>
@@ -153,6 +173,17 @@ function payFields(sl) {
   });
 
   document.addEventListener('change', async (e) => {
+    if (e.target.id === 'kycId' || e.target.id === 'kycBank') {
+      const kind = e.target.id === 'kycId' ? 'id' : 'bank', note = document.getElementById(kind === 'id' ? 'kycIdS' : 'kycBkS'), f = e.target.files && e.target.files[0];
+      if (!f) return;
+      note.textContent = '…';
+      try {
+        const blob = await resizeImage(f, 1600, 0.85);
+        const r = await A('/member/seller/kyc/file?kind=' + kind, { method: 'POST', body: blob, contentType: 'image/jpeg' });
+        ov.user = r.user; note.textContent = T('sx.kyc.att');
+      } catch (ex) { note.textContent = ex.message; }
+      return;
+    }
     if (e.target.id !== 'imgF' || !edit) return;
     const files = Array.from(e.target.files || []).slice(0, 6 - edit.images.length);
     for (const f of files) {
@@ -167,6 +198,17 @@ function payFields(sl) {
 
   document.addEventListener('submit', async (e) => {
     const f = e.target;
+    if (f.id === 'kycF') {
+      e.preventDefault();
+      const err = f.querySelector('.err'); err.textContent = '';
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+      try {
+        const fd = new FormData(f);
+        await A('/member/seller/kyc', { method: 'POST', json: { fullName: fd.get('fullName'), consent: fd.get('consent') === 'on' } });
+        toast(T('sx.kyc.sent')); await load();
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+      return;
+    }
     if (f.id !== 'onF' && f.id !== 'pF' && f.id !== 'payF') return;
     e.preventDefault();
     const err = f.querySelector('.err'); err.textContent = '';

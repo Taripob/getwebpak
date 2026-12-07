@@ -33,6 +33,7 @@ const DEFAULT_SETTINGS = {
   freeBuys: "2",
   lockDays: "15",
   seasonMode: "auto",
+  sellerVerify: "on",
   popupOn: "on",
   popupFreq: "session",
   popupTag: "",
@@ -44,7 +45,7 @@ const DEFAULT_SETTINGS = {
   legalName: "",
   legalAddress: "",
 };
-const TERMS_VERSION = "2026-11-29";
+const TERMS_VERSION = "2026-12-07";
 const LANGS = ["th", "en", "zh", "zh-TW", "zh-HK", "ko", "ja", "lo", "vi", "my", "ms", "en-SG", "de", "pl"];
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
 
@@ -96,6 +97,18 @@ function parseBirth(v) {
 }
 const clean = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
 
+/* สำรอง/กู้คืน: ใช้คำสั่งแบบรวมชุดถ้าที่เก็บรองรับ (บน Cloudflare ลดจำนวนคำขอย่อย) */
+async function dumpAll(store, skip = []) {
+  if (store.dumpAll) return store.dumpAll(skip);
+  const { blobs } = await store.list({});
+  const keys = blobs.map((x) => x.key).filter((k) => !skip.some((p) => k.startsWith(p)));
+  const vals = await getMany(store, keys);
+  return keys.map((k, i) => [k, vals[i]]).filter((e) => e[1] != null);
+}
+async function setMany(store, entries) {
+  if (store.setMany) return store.setMany(entries);
+  for (const [k, v] of entries) await store.setJSON(k, v);
+}
 async function getMany(store, keys, type = "json") {
   if (store.getMany && type === "json") return store.getMany(keys);
   const out = [];
@@ -288,6 +301,7 @@ async function loadSellerProducts() {
 
 /* รายการหน้าเว็บ: ผู้ขายที่จ่ายแพ็กเกจสูงกว่าจะอยู่ก่อน และ 6 อันดับแรกขึ้นส่วน "แนะนำ" หน้าแรก */
 async function buildListing(plans, adminP, sellerP, now) {
+  const stg = await loadSettings();
   const houseRank = plans.reduce((mx, p) => Math.max(mx, Number(p.price) || 0), 0);
   const ids = [...new Set(sellerP.map((p) => p.ownerId))];
   const owners = new Map();
@@ -304,7 +318,7 @@ async function buildListing(plans, adminP, sellerP, now) {
     const lv = activeLevel(o, now);
     const rank = lv > 0 ? (Number(o.planPrice) || (lv === 2 ? 2199 : 299)) : 0;
     const pu = publicProduct(p);
-    pu.canBuy = pu.canBuy && sellerPayOk(o.seller);
+    pu.canBuy = pu.canBuy && sellerPayOk(o.seller) && kycOk(o.seller, stg);
     rows.push({ ...pu, sellerName: o.name, rank, badgeLevel: lv, house: false });
   }
   rows.sort((a, b) => (b.rank - a.rank) || (a.house && b.house ? a.sort_order - b.sort_order : b.created_at - a.created_at));
@@ -582,13 +596,16 @@ async function otpCheck(u, purpose, code, now) {
   await D().delete(k).catch(() => {});
 }
 
+/* ยืนยันตัวผู้ขาย (KYC): ผู้ขายที่ยังไม่ผ่านการอนุมัติ ขายไม่ได้ (แอดมินปิดเงื่อนนี้ได้ในตั้งค่า) */
+const kycStatus = (x) => (x && x.kyc && x.kyc.status) || "none";
+const kycOk = (x, stg) => (stg && stg.sellerVerify === "off") || kycStatus(x) === "approved";
 const sellerPayOk = (x) => !!(x && (x.pp || (x.bankNo && x.bankName)));
 const pubUser = (u) => ({
   id: u.id, email: u.email, name: u.name, phone: u.phone || "", line: u.line || "", birth: u.birth || "",
   level: activeLevel(u), expiresAt: u.expiresAt || 0, planId: u.planId || "",
   owned: u.owned || [], banned: !!u.banned, createdAt: u.createdAt || 0,
   consentOk: !!(u.consent && u.consent.v === TERMS_VERSION), consentV: (u.consent && u.consent.v) || "", consentAt: (u.consent && u.consent.at) || 0, mkt: !!(u.consent && u.consent.mkt),
-  seller: u.seller ? { on: !!u.seller.on, pp: u.seller.pp || "", bankName: u.seller.bankName || "", bankNo: u.seller.bankNo || "", accName: u.seller.accName || "", locked: !!u.seller.locked, lockReason: u.seller.lockReason || "" } : { on: false, pp: "", bankName: "", bankNo: "", accName: "", locked: false, lockReason: "" },
+  seller: u.seller ? { on: !!u.seller.on, pp: u.seller.pp || "", bankName: u.seller.bankName || "", bankNo: u.seller.bankNo || "", accName: u.seller.accName || "", locked: !!u.seller.locked, lockReason: u.seller.lockReason || "", kyc: { status: kycStatus(u.seller), note: (u.seller.kyc && u.seller.kyc.note) || "", fullName: (u.seller.kyc && u.seller.kyc.fullName) || "", hasId: !!(u.seller.kyc && u.seller.kyc.files && u.seller.kyc.files.id), hasBank: !!(u.seller.kyc && u.seller.kyc.files && u.seller.kyc.files.bank) } } : { on: false, pp: "", bankName: "", bankNo: "", accName: "", locked: false, lockReason: "", kyc: { status: "none", note: "", fullName: "", hasId: false, hasBank: false } },
 });
 
 async function memberAuth(req) {
@@ -924,6 +941,7 @@ export default async (req, context) => {
             if (p.priceNum === 0) throw new HttpError(400, "รายการนี้ดาวน์โหลดฟรี ไม่ต้องซื้อ");
             const o = await D().get("u/" + p.ownerId, { type: "json" });
             if (!o || o.banned || !o.seller || !o.seller.on || o.seller.locked || !sellerPayOk(o.seller)) throw new HttpError(404, "ผู้ขายรายนี้ยังไม่พร้อมรับออเดอร์");
+            if (!kycOk(o.seller, await loadSettings())) throw new HttpError(409, "ผู้ขายรายนี้ยังไม่ผ่านการยืนยันตัวตน จึงยังไม่เปิดรับออเดอร์");
             if (o.id === u.id) throw new HttpError(400, "ซื้อโพสของตัวเองไม่ได้");
             seller = { sellerId: o.id, sellerName: o.name, payTo: { pp: o.seller.pp || "", accName: o.seller.accName || "", bankName: o.seller.bankName || "", bankNo: o.seller.bankNo || "" } };
           } else if (!(p.priceNum > 0)) throw new HttpError(404, "สินค้านี้ยังไม่เปิดให้ซื้อ กรุณาติดต่อผ่าน LINE");
@@ -1031,8 +1049,44 @@ export default async (req, context) => {
           if (!pp && !bankNo) throw new HttpError(400, "กรุณากรอกพร้อมเพย์ หรือเลขบัญชีธนาคาร อย่างน้อยหนึ่งช่องทาง");
           if (bankNo && !accName) throw new HttpError(400, "กรุณากรอกชื่อบัญชี (ต้องตรงกับเจ้าของบัญชีที่รับเงิน)");
           if (!(u.seller && u.seller.on) && b.accept !== true) throw new HttpError(400, "กรุณายอมรับเงื่อนไขการเป็นผู้ขาย");
-          u.seller = { ...(u.seller || {}), on: true, pp, bankName: bankNo ? bankName : "", bankNo, accName, termsAt: (u.seller && u.seller.termsAt) || now };
+          const prev = u.seller || {};
+          const changed = !!prev.on && ((prev.pp || "") !== pp || (prev.bankNo || "") !== bankNo || (prev.accName || "") !== accName);
+          u.seller = { ...prev, on: true, pp, bankName: bankNo ? bankName : "", bankNo, accName, termsAt: prev.termsAt || now };
+          // เปลี่ยนบัญชีรับเงินหลังผ่านการยืนยัน ต้องยืนยันใหม่ (กันสลับเป็นบัญชีอื่นหลังได้ป้ายผ่าน)
+          if (prev.on && changed && kycStatus(prev) === "approved") u.seller.kyc = { status: "none", files: {}, note: "เปลี่ยนบัญชีรับเงิน กรุณายืนยันตัวตนใหม่", fullName: (prev.kyc && prev.kyc.fullName) || "" };
           await D().setJSON("u/" + u.id, u);
+          return json({ user: pubUser(u) });
+        }
+
+        if (m === "POST" && path === "/member/seller/kyc/file") {
+          sellerOn();
+          await throttleCheck(ip, "kycup", 12, HOUR); await throttleHit(ip, "kycup", HOUR);
+          const kind = q.get("kind");
+          if (!["id", "bank"].includes(kind)) throw new HttpError(400, "ชนิดไฟล์ไม่ถูกต้อง");
+          const cur = kycStatus(u.seller);
+          if (cur === "pending" || cur === "approved") throw new HttpError(409, cur === "pending" ? "กำลังรอตรวจสอบ ไม่ต้องส่งเพิ่ม" : "ยืนยันตัวตนแล้ว");
+          const buf = await readBinary(req, LIMITS.slip, "รูป");
+          if (!isJpeg(buf)) throw new HttpError(400, "รองรับเฉพาะไฟล์ JPEG");
+          await SLIP().set(`kyc-${u.id}-${kind}`, toAB(buf));
+          const k = { ...(u.seller.kyc || {}), status: "draft", files: { ...((u.seller.kyc && u.seller.kyc.files) || {}), [kind]: true } };
+          u.seller = { ...u.seller, kyc: k };
+          await D().setJSON("u/" + u.id, u);
+          return json({ user: pubUser(u) });
+        }
+
+        if (m === "POST" && path === "/member/seller/kyc") {
+          sellerOn();
+          const b = await readJson(req);
+          const cur = kycStatus(u.seller);
+          if (cur === "pending" || cur === "approved") throw new HttpError(409, cur === "pending" ? "กำลังรอตรวจสอบ" : "ยืนยันตัวตนแล้ว");
+          const fullName = clean(b.fullName, 100);
+          if (fullName.length < 3) throw new HttpError(400, "กรุณากรอกชื่อ-นามสกุลจริง");
+          const files = (u.seller.kyc && u.seller.kyc.files) || {};
+          if (!files.id || !files.bank) throw new HttpError(400, "กรุณาแนบรูปบัตรประชาชนและหลักฐานบัญชีรับเงินให้ครบ");
+          if (b.consent !== true) throw new HttpError(400, "กรุณากดยินยอมให้ตรวจสอบเอกสาร");
+          u.seller = { ...u.seller, kyc: { status: "pending", files, fullName, note: "", submittedAt: now } };
+          await D().setJSON("u/" + u.id, u);
+          await audit("kyc_submit", u.email, ip, now);
           return json({ user: pubUser(u) });
         }
 
@@ -1319,6 +1373,57 @@ export default async (req, context) => {
         return json({ ok: true, order: orderView(order) });
       }
 
+      if (m === "GET" && path === "/admin/kyc") {
+        const { blobs } = await D().list({ prefix: "u/" });
+        const rows = (await getMany(D(), blobs.map((x) => x.key).slice(0, 800))).filter((x) => x && x.seller && kycStatus(x.seller) === "pending");
+        rows.sort((a, b) => ((a.seller.kyc && a.seller.kyc.submittedAt) || 0) - ((b.seller.kyc && b.seller.kyc.submittedAt) || 0));
+        return json({ items: rows.map((x) => ({ id: x.id, name: x.name, email: x.email, fullName: x.seller.kyc.fullName, accName: x.seller.accName || "", pp: x.seller.pp || "", bankName: x.seller.bankName || "", bankNo: x.seller.bankNo || "", submittedAt: x.seller.kyc.submittedAt || 0 })) });
+      }
+
+      if (m === "GET" && path === "/admin/kyc/file") {
+        const uid = clean(q.get("uid"), 60), kind = q.get("kind");
+        if (!["id", "bank"].includes(kind)) throw new HttpError(400, "ชนิดไฟล์ไม่ถูกต้อง");
+        const ab = await SLIP().get(`kyc-${uid}-${kind}`, { type: "arrayBuffer" });
+        if (!ab) throw new HttpError(404, "ไม่พบไฟล์");
+        await audit("kyc_view", uid + ":" + kind, ip, now);
+        return new Response(ab, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
+      }
+
+      if (m === "POST" && path === "/admin/kyc/decide") {
+        const b = await readJson(req);
+        const t = await D().get("u/" + clean(b.uid, 60), { type: "json" });
+        if (!t || !t.seller || kycStatus(t.seller) !== "pending") throw new HttpError(404, "ไม่พบคำขอยืนยันตัวตนที่รอตรวจ");
+        const ok = b.approve === true;
+        const note = clean(b.note, 200);
+        if (!ok && !note) throw new HttpError(400, "กรุณาระบุเหตุผลที่ไม่อนุมัติ เพื่อให้ผู้ขายแก้ไขได้");
+        t.seller = { ...t.seller, kyc: { status: ok ? "approved" : "rejected", files: {}, fullName: t.seller.kyc.fullName, note: ok ? "" : note, decidedAt: now } };
+        await D().setJSON("u/" + t.id, t);
+        // ลบรูปเอกสารทันทีหลังตัดสินใจ (เก็บเฉพาะชื่อและผลการตรวจ) ตามหลักลดข้อมูลส่วนบุคคลให้น้อยที่สุด
+        await Promise.all(["id", "bank"].map((kd) => SLIP().delete(`kyc-${t.id}-${kd}`).catch(() => {})));
+        await audit(ok ? "kyc_approve" : "kyc_reject", t.email, ip, now);
+        return json({ ok: true });
+      }
+
+      if (m === "GET" && path === "/admin/backup") {
+        const entries = await dumpAll(D(), ["rl/", "otp/"]);
+        await audit("backup", "ดาวน์โหลดสำรอง " + entries.length + " รายการ", ip, now);
+        return new Response(JSON.stringify({ app: "getwebpak", v: 1, at: now, count: entries.length, entries }), {
+          headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="getwebpak-backup-${new Date(now + 7 * HOUR).toISOString().slice(0, 10)}.json"`, "Cache-Control": "no-store" },
+        });
+      }
+
+      if (m === "POST" && path === "/admin/restore") {
+        const text = await req.text();
+        if (text.length > 12 * 1024 * 1024) throw new HttpError(413, "ไฟล์สำรองใหญ่เกินไป");
+        let b; try { b = JSON.parse(text); } catch { throw new HttpError(400, "ไฟล์สำรองไม่ถูกต้อง"); }
+        if (!b || b.app !== "getwebpak" || !Array.isArray(b.entries)) throw new HttpError(400, "ไม่ใช่ไฟล์สำรองของระบบนี้");
+        if (b.confirm !== "RESTORE") throw new HttpError(400, "ต้องพิมพ์ RESTORE เพื่อยืนยัน");
+        const ok = b.entries.filter((e) => Array.isArray(e) && typeof e[0] === "string" && e[0].length < 200 && !e[0].startsWith("rl/") && !e[0].startsWith("otp/"));
+        await setMany(D(), ok);
+        await audit("restore", "กู้คืน " + ok.length + " รายการ", ip, now);
+        return json({ ok: true, restored: ok.length });
+      }
+
       if (m === "GET" && path === "/admin/users") {
         const { blobs } = await D().list({ prefix: "u/" });
         const rows = (await getMany(D(), blobs.map((x) => x.key).slice(0, 800))).filter(Boolean);
@@ -1458,6 +1563,7 @@ export default async (req, context) => {
         clamp("freePosts", 0, 999, 2, 1); clamp("freeBuys", 0, 999, 2, 1); clamp("lockDays", 7, 60, 15, 1);
         out.promptpayId = String(out.promptpayId).replace(/[^\d]/g, "");
         out.seasonMode = ["on", "off"].includes(b.seasonMode) ? b.seasonMode : "auto";
+        out.sellerVerify = b.sellerVerify === "off" ? "off" : "on";
         out.popupOn = b.popupOn === "off" ? "off" : "on";
         out.popupFreq = ["session", "day", "always"].includes(b.popupFreq) ? b.popupFreq : "session";
         out.popupImg = IMG_URL.test(String(b.popupImg || "")) ? String(b.popupImg) : "";
