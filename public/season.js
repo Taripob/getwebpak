@@ -68,6 +68,58 @@
   }
   function dropCast() { ['ssPals', 'ssFly'].forEach((id) => { const e = document.getElementById(id); if (e) e.remove(); }); }
 
+  /* ---------- ฉากหลังต้นคริสต์มาส + นับถอยหลังปีใหม่ 2027 + คำอวยพรจาก getwebpak (หน้าแรก) ---------- */
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function treeSvg() {
+    const R = rng(2027), tiers = [[170, 500, 188], [100, 395, 152], [48, 290, 116], [10, 190, 80]];
+    let out = '<svg viewBox="0 -30 400 590" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43BA78"/><stop offset="1" stop-color="#17703F"/></linearGradient><radialGradient id="sg"><stop offset="0" stop-color="#FFF3B0"/><stop offset="1" stop-color="#FFC93C" stop-opacity="0"/></radialGradient></defs>';
+    out += '<rect x="184" y="500" width="32" height="42" rx="4" fill="#6B3F1D"/><ellipse cx="200" cy="546" rx="56" ry="9" fill="#000" opacity=".25"/>';
+    const pts = [];
+    tiers.forEach(([top, bot, hw], k) => {
+      const n = 6 + k, y0 = top + 14, w = hw;
+      let d = `M200 ${top}`;
+      d += ` L${200 - w} ${bot}`;
+      for (let i = 0; i < n; i++) { const x1 = 200 - w + (2 * w) * (i + 1) / n, xm = 200 - w + (2 * w) * (i + .5) / n; d += ` Q${xm.toFixed(1)} ${bot + 18} ${x1.toFixed(1)} ${bot}`; }
+      d += ' Z';
+      out += `<path d="${d}" fill="url(#tg)" stroke="#0B3B22" stroke-width="2" stroke-linejoin="round"/>`;
+      for (let i = 0; i < 26; i++) { const y = top + 24 + R() * (bot - top - 30), half = (y - top) / (bot - top) * w, x = 200 + (R() * 2 - 1) * half * .86; out += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}l${(R() * 14 - 7).toFixed(1)} ${(8 + R() * 8).toFixed(1)}" stroke="#4DB67A" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>`; }
+      for (let i = 0; i < [16, 12, 8, 5][k]; i++) { const y = y0 + 12 + R() * (bot - y0 - 26), half = (y - top) / (bot - top) * w, x = 200 + (R() * 2 - 1) * half * .78; pts.push([x, y]); }
+    });
+    out += '<path d="M60 452Q200 506 340 452" stroke="#7A0F1C" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M60 452Q200 506 340 452" stroke="#E5384F" stroke-width="8" fill="none" stroke-linecap="round" transform="translate(0 -3)"/>';
+    out += '<path d="M85 396Q200 440 315 396" stroke="#7A0F1C" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M85 396Q200 440 315 396" stroke="#E5384F" stroke-width="7" fill="none" stroke-linecap="round" transform="translate(0 -3)"/>';
+    out += '<path d="M96 346Q200 388 304 346" stroke="#7A0F1C" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M96 346Q200 388 304 346" stroke="#E5384F" stroke-width="6" fill="none" stroke-linecap="round" transform="translate(0 -3)"/>';
+    out += '<path d="M100 262Q200 298 300 262" stroke="#7A0F1C" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M100 262Q200 298 300 262" stroke="#E5384F" stroke-width="5" fill="none" stroke-linecap="round" transform="translate(0 -3)"/>';
+    out += '<path d="M148 166Q200 190 252 166" stroke="#7A0F1C" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M148 166Q200 190 252 166" stroke="#E5384F" stroke-width="4" fill="none" stroke-linecap="round" transform="translate(0 -3)"/>';
+    pts.forEach(([x, y], i) => { const red = i % 2 === 0, r = 5.5 + R() * 3; out += `<g><line x1="${x.toFixed(1)}" y1="${(y - r - 5).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - r).toFixed(1)}" stroke="#C9A646" stroke-width="1.6"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${red ? '#C8203A' : '#E8B93C'}"/><circle cx="${(x - r * .32).toFixed(1)}" cy="${(y - r * .36).toFixed(1)}" r="${(r * .28).toFixed(1)}" fill="#fff" opacity=".75"/></g>`; });
+    for (let i = 0; i < 34; i++) { const y = 60 + R() * 430, tt = tiers.find((t) => y >= t[0] && y <= t[1] + 10) || tiers[0], half = Math.min(1, (y - tt[0]) / (tt[1] - tt[0])) * tt[2], x = 200 + (R() * 2 - 1) * half * .9; out += `<circle class="ss-lt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="${['#FFF3B0', '#fff', '#FF9AA8', '#9BFFC8'][i % 4]}" style="animation-delay:${(R() * 2.4).toFixed(2)}s"/>`; }
+    out += '<circle class="ss-star-g" cx="200" cy="20" r="34" fill="url(#sg)"/><path d="M200 0l7.6 15.6 17.2 2.4-12.4 12 3 17-15.4-8.2-15.4 8.2 3-17-12.4-12 17.2-2.4z" fill="#F7C948" stroke="#C9972B" stroke-width="1.6" stroke-linejoin="round"/>';
+    return out + '</svg>';
+  }
+  let stage = null, stTick = 0;
+  const pad = (n) => String(n).padStart(2, '0');
+  function drawStage() {
+    if (!stage) return;
+    const left = NEWYEAR - Date.now(), over = left <= 0;
+    const d = Math.max(0, Math.floor(left / 864e5)), h = Math.max(0, Math.floor(left % 864e5 / 36e5)), m = Math.max(0, Math.floor(left % 36e5 / 6e4)), sec = Math.max(0, Math.floor(left % 6e4 / 1e3));
+    stage.querySelector('.sst-h').textContent = T('ss.h1');
+    stage.querySelector('.sst-h2').textContent = T('ss.h2');
+    stage.querySelector('.sst-cl').textContent = over ? T('ss.ny') : T('ss.cdt');
+    stage.querySelector('.sst-w').textContent = T('ss.wish');
+    stage.querySelector('.sst-g').textContent = T('ss.sign');
+    const tiles = stage.querySelector('.sst-t'); tiles.hidden = over;
+    [[d, 'ss.ud'], [h, 'ss.uh'], [m, 'ss.um'], [sec, 'ss.us']].forEach(([v, k], i) => { const el = tiles.children[i]; el.firstChild.textContent = i === 0 ? String(v) : pad(v); el.lastChild.textContent = T(k); });
+  }
+  function buildStage() {
+    if (stage || !document.body) return;
+    if (location.pathname !== '/' && location.pathname !== '/index.html') return;
+    const main = document.querySelector('main'); if (!main) return;
+    stage = document.createElement('section'); stage.id = 'ssStage'; stage.className = 'ss-stage';
+    stage.innerHTML = '<div class="wrap"><div class="sst-box"><div class="sst-tree" aria-hidden="true">' + treeSvg() + '</div><div class="sst-in"><h2 class="sst-h"></h2><p class="sst-h2"></p><p class="sst-cl"></p><div class="sst-t" role="timer" aria-live="off">' + '<div><b></b><span></span></div>'.repeat(4) + '</div><p class="sst-w"></p><p class="sst-g"></p></div></div></div>';
+    main.insertBefore(stage, main.firstChild);
+    drawStage(); stTick = setInterval(drawStage, 1000);
+  }
+  function dropStage() { clearInterval(stTick); if (stage) { stage.remove(); stage = null; } }
+
   function size() { if (!cv) return; cv.width = innerWidth; cv.height = innerHeight; }
   function seed() {
     const n = innerWidth < 600 ? 28 : 64;
@@ -94,20 +146,20 @@
 
   function on() {
     root.setAttribute('data-season', 'xmas');
-    const go = () => { buildBanner(); buildLights(); buildCast(); startSnow(); };
+    const go = () => { buildBanner(); buildLights(); buildCast(); buildStage(); startSnow(); };
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
   }
   function off() {
     root.removeAttribute('data-season'); stopSnow(); clearInterval(tick);
     if (banner) { banner.remove(); banner = null; }
     const l = document.getElementById('ssLights'); if (l) l.remove();
-    dropCast();
+    dropCast(); dropStage();
   }
   function sync() { if (active()) on(); else off(); }
 
   addEventListener('resize', () => { size(); seed(); });
   document.addEventListener('visibilitychange', () => { if (!cv) return; if (document.hidden) cancelAnimationFrame(raf); else frame(); });
-  document.addEventListener('lang:change', drawBanner);
+  document.addEventListener('lang:change', () => { drawBanner(); drawStage(); });
   document.addEventListener('nav:render', () => { if (active()) buildLights(); });
 
   window.Season = { set(m) { if (q) return; m = ['on', 'off'].includes(m) ? m : 'auto'; if (m === mode) return; mode = m; ls.set(KEY, m); sync(); } };
