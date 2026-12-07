@@ -571,24 +571,48 @@ html[lang="lo"] body{line-height:1.8}
   .usr-i{display:block;font:700 16px/1 var(--f-head)}
 }
 
-/* ---------- ธีมเทศกาล: คริสต์มาส & ปีใหม่ 2027 (เปิดโดย season.js) ---------- */
-:root[data-season=xmas]{--pop:#D7263D;--pop-soft:#FDE7EA;--gold:#F2C45A}
-:root[data-season=xmas][data-theme=dark]{--pop:#FF6B7F;--pop-soft:#3B1824}
-.ssb{display:flex;align-items:center;justify-content:center;gap:10px 14px;flex-wrap:wrap;padding:7px 44px 7px 16px;position:relative;background:#0F4D3A;color:#FBEFC8;font-size:14px;line-height:1.45;text-align:center}
-.ssb-i{color:#F2C45A}
+/* ---------- ธีมเทศกาล: คริสต์มาส & ปีใหม่ 2027 เขียว-แดง (เปิดโดย season.js) ---------- */
+:root[data-season=xmas]{--brand:#1E7B4F;--brand-d:#146039;--brand-soft:#E3F4EA;--pop:#D7263D;--pop-soft:#FDE7EA;--gold:#F2C45A}
+:root[data-season=xmas][data-theme=dark]{--brand:#3FBF7F;--brand-d:#2FA169;--brand-soft:#12301F;--pop:#FF6B7F;--pop-soft:#3B1824}
+:root[data-season=xmas] :focus-visible{outline-color:rgba(30,123,79,.5)}
+.ssb{display:flex;align-items:center;justify-content:center;gap:8px 14px;flex-wrap:wrap;padding:8px 44px 12px 16px;position:relative;background:linear-gradient(90deg,#0F4D3A,#15704B 50%,#0F4D3A);color:#FBEFC8;font-size:14px;line-height:1.45;text-align:center}
+.ssb::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:repeating-linear-gradient(135deg,#D7263D 0 10px,#fff 10px 20px)}
 .ssb-t{font-weight:600}
-.ssb-n{padding:2px 10px;border-radius:999px;background:rgba(242,196,90,.18);color:#F8DE92;font-size:13px;font-variant-numeric:tabular-nums}
-.ssb-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:none;color:#FBEFC8;font-size:22px;line-height:1;cursor:pointer}
-.ssb-x:hover{background:rgba(255,255,255,.12)}
+.ssb-n{padding:2px 10px;border-radius:999px;background:rgba(215,38,61,.85);color:#fff;font-size:13px;font-variant-numeric:tabular-nums}
+.ssb-x{position:absolute;right:6px;top:calc(50% - 2px);transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:none;color:#FBEFC8;font-size:22px;line-height:1;cursor:pointer}
+.ssb-x:hover{background:rgba(255,255,255,.14)}
 .ss-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:45}
-.ss-lights{position:absolute;left:0;right:0;top:100%;height:26px;pointer-events:none;overflow:hidden}
-.ss-lights::before,.ss-lights::after{content:"";position:absolute;inset:0;background-repeat:repeat-x;background-size:72px 26px}
-.ss-lights::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='26'%3E%3Cpath d='M0 3 Q18 9 36 3 T72 3' fill='none' stroke='%23566' stroke-width='1.2'/%3E%3Cg%3E%3Cpath d='M9 6.2v3' stroke='%23566' stroke-width='2'/%3E%3Cellipse cx='9' cy='13' rx='3.4' ry='5' fill='%23D7263D'/%3E%3Cpath d='M45 6.2v3' stroke='%23566' stroke-width='2'/%3E%3Cellipse cx='45' cy='13' rx='3.4' ry='5' fill='%23F2C45A'/%3E%3C/g%3E%3C/svg%3E");animation:ssA 2.6s ease-in-out infinite}
-.ss-lights::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='26'%3E%3Cg%3E%3Cpath d='M27 6.2v3' stroke='%23566' stroke-width='2'/%3E%3Cellipse cx='27' cy='13' rx='3.4' ry='5' fill='%231FA37A'/%3E%3Cpath d='M63 6.2v3' stroke='%23566' stroke-width='2'/%3E%3Cellipse cx='63' cy='13' rx='3.4' ry='5' fill='%232F5BFF'/%3E%3C/g%3E%3C/svg%3E");animation:ssB 2.6s ease-in-out infinite}
-@keyframes ssA{0%,100%{opacity:1}50%{opacity:.45}}
-@keyframes ssB{0%,100%{opacity:.45}50%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.ss-lights::before,.ss-lights::after{animation:none}}
+/* ไฟประดับ 4 สี กะพริบเหลื่อมกันเป็นจังหวะวิ่ง */
+.ss-lights{position:absolute;left:0;right:0;top:100%;height:32px;pointer-events:none;overflow:hidden}
+.ss-lights i{position:absolute;inset:0;background-repeat:repeat-x;background-size:96px 32px;animation:ssBlink 1.6s ease-in-out infinite}
+.ss-lights i.c1{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='32'%3E%3Cpath d='M0 4Q24 11 48 4Q72 11 96 4' fill='none' stroke='%23335' stroke-width='1.3'/%3E%3Cpath d='M12 6.6v3' stroke='%23335' stroke-width='2.4'/%3E%3Cellipse cx='12' cy='17.5' rx='4.4' ry='6.6' fill='%23FF3B50'/%3E%3C/svg%3E");filter:drop-shadow(0 0 5px #ff3b50)}
+.ss-lights i.c2{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='32'%3E%3Cpath d='M36 6.6v3' stroke='%23335' stroke-width='2.4'/%3E%3Cellipse cx='36' cy='17.5' rx='4.4' ry='6.6' fill='%2330D17C'/%3E%3C/svg%3E");filter:drop-shadow(0 0 5px #30d17c);animation-delay:.4s}
+.ss-lights i.c3{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='32'%3E%3Cpath d='M60 6.6v3' stroke='%23335' stroke-width='2.4'/%3E%3Cellipse cx='60' cy='17.5' rx='4.4' ry='6.6' fill='%23FFC93C'/%3E%3C/svg%3E");filter:drop-shadow(0 0 5px #ffc93c);animation-delay:.8s}
+.ss-lights i.c4{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='32'%3E%3Cpath d='M84 6.6v3' stroke='%23335' stroke-width='2.4'/%3E%3Cellipse cx='84' cy='17.5' rx='4.4' ry='6.6' fill='%23FFFFFF'/%3E%3C/svg%3E");filter:drop-shadow(0 0 5px #fff);animation-delay:1.2s}
+@keyframes ssBlink{0%,100%{opacity:.22}45%,55%{opacity:1}}
+/* ซานตาครอสกับกวางเรนเดียร์ยืนมุมซ้ายล่าง และเลื่อนบินผ่านหน้าจอเป็นระยะ */
+.ss-pals{position:fixed;left:6px;bottom:0;z-index:40;display:flex;align-items:flex-end;gap:2px;pointer-events:none}
+.ss-pals svg{display:block;width:62px;height:auto;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+.ss-santa{transform-origin:50% 100%;animation:ssRock 3.2s ease-in-out infinite}
+.ss-deer{transform-origin:50% 100%;animation:ssRock 3.2s ease-in-out -1.6s infinite}
+.ss-nose{animation:ssNose 1.1s ease-in-out infinite;filter:drop-shadow(0 0 6px #ff2d44)}
+@keyframes ssRock{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes ssNose{0%,100%{opacity:.55}50%{opacity:1}}
+.ss-fly{position:fixed;top:96px;left:0;z-index:60;width:300px;pointer-events:none;transform:translateX(110vw);animation:ssFly 38s linear 3s infinite}
+.ss-fly svg{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 8px rgba(0,0,0,.2));animation:ssBob 1.6s ease-in-out infinite}
+.ss-tw{animation:ssBlink 1.2s ease-in-out infinite}.ss-tw.d2{animation-delay:.4s}.ss-tw.d3{animation-delay:.8s}
+@keyframes ssFly{0%{transform:translateX(110vw)}22%{transform:translateX(-340px)}100%{transform:translateX(-340px)}}
+@keyframes ssBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+/* ป๊อปอัพหน้าแรกเข้าธีมเขียว-แดง */
+:root[data-season=xmas] .pop-hd:not(.img){background:radial-gradient(110% 120% at 50% 20%,#1d7a4d 0,#06281b 70%)}
+:root[data-season=xmas] .pop-glow{background:radial-gradient(closest-side,rgba(255,110,120,.6),transparent)}
+:root[data-season=xmas] .pop-sq:nth-child(3n+1){--c:#FF4D63!important}
+:root[data-season=xmas] .pop-sq:nth-child(3n+2){--c:#3DD68C!important}
+:root[data-season=xmas] .pop-sq:nth-child(3n){--c:#F2C45A!important}
+:root[data-season=xmas] .pop-tag{box-shadow:0 6px 16px -6px rgba(215,38,61,.8)}
+@media (max-width:560px){.ss-pals{display:none}.ss-fly{width:210px;top:84px}}
 @media (max-width:430px){.ssb{font-size:13px;padding-left:12px}}
+@media (prefers-reduced-motion:reduce){.ss-lights i{animation:none;opacity:1}.ss-fly,.ss-santa,.ss-deer,.ss-nose,.ss-tw,.ss-fly svg{animation:none}.ss-fly{display:none}}
 
 /* รูปเอกสารยืนยันตัวผู้ขายในหน้าแอดมิน: จำกัดความสูงให้เห็นปุ่มอนุมัติโดยไม่ต้องเลื่อนไกล */
 #kyId img,#kyBk img{max-height:300px;width:auto;max-width:100%;border-radius:12px;display:block}
