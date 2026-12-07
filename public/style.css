@@ -639,3 +639,208 @@ html[lang="lo"] body{line-height:1.8}
 
 /* รูปเอกสารยืนยันตัวผู้ขายในหน้าแอดมิน: จำกัดความสูงให้เห็นปุ่มอนุมัติโดยไม่ต้องเลื่อนไกล */
 #kyId img,#kyBk img{max-height:300px;width:auto;max-width:100%;border-radius:12px;display:block}
+
+/* =====================================================================
+   v4 — ดีไซน์ใหม่ (ชั้นทับ): ตัวอักษร ระยะห่าง hero การ์ดงาน แพ็กเกจ ฟุตเตอร์
+   ใช้ตัวแปรสีเดิมทั้งหมด จึงเข้ากับโหมดมืดและธีมเทศกาลอัตโนมัติ
+   ===================================================================== */
+:root{
+  --f-head:'Anuphan','Bai Jamjuree','IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif;
+  --r-card:22px;--r-ctl:14px;
+  --sh-1:0 1px 2px rgba(14,27,46,.05),0 8px 24px -12px rgba(14,27,46,.14);
+  --sh-2:0 2px 4px rgba(14,27,46,.05),0 28px 56px -24px rgba(30,68,216,.34);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+body{background:var(--bg)}
+h1,h2,h3,h4{letter-spacing:-.025em}
+h1{font-size:clamp(36px,5.8vw,68px);line-height:1.16;font-weight:700;letter-spacing:-.035em}
+h2{font-size:clamp(27px,3.8vw,42px);line-height:1.2;font-weight:700;letter-spacing:-.03em}
+.lead{font-size:clamp(16.5px,1.5vw,19px);line-height:1.75;max-width:31em}
+
+/* ปุ่ม */
+.btn{border-radius:var(--r-ctl);transition:transform .18s var(--ease),box-shadow .18s var(--ease),background .15s,border-color .15s,color .15s}
+.btn-primary{background:linear-gradient(180deg,color-mix(in srgb,var(--brand),#fff 14%),var(--brand));box-shadow:0 1px 0 rgba(255,255,255,.28) inset,0 10px 22px -10px color-mix(in srgb,var(--brand),transparent 25%)}
+.btn-primary:hover:not(:disabled){background:linear-gradient(180deg,var(--brand),var(--brand-d));transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.28) inset,0 16px 28px -12px color-mix(in srgb,var(--brand),transparent 20%)}
+.btn-ghost:hover:not(:disabled){transform:translateY(-1px)}
+
+/* เมนูบน */
+.nav{background:var(--nav-bg);border-bottom:1px solid rgba(226,232,241,.7)}
+.nav-in{height:68px}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;overflow:hidden;padding:72px 0 96px;background:
+  radial-gradient(900px 480px at 88% -8%,rgba(47,91,255,.15),transparent 62%),
+  radial-gradient(700px 420px at -6% 104%,rgba(255,92,122,.10),transparent 60%),
+  var(--bg)}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(14,27,46,.16) 1px,transparent 1.2px);background-size:26px 26px;-webkit-mask-image:linear-gradient(180deg,#000 0,transparent 78%);mask-image:linear-gradient(180deg,#000 0,transparent 78%);opacity:.55;pointer-events:none}
+.hero-in{position:relative;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:40px}
+.hero .row{gap:12px}
+.hero .btn{min-height:52px;padding:12px 26px;font-size:16px}
+.trust{display:flex;flex-wrap:wrap;gap:10px 10px;margin-top:32px}
+.trust li{padding:7px 14px 7px 36px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:14px;color:var(--ink);box-shadow:var(--sh-1)}
+.trust li::before{left:10px;top:50%;margin-top:-9px}
+.trust li::after{left:16px;top:50%;margin-top:-6px}
+
+/* ฉากโชว์งานขาย: หน้าต่างเว็บ 2 บาน + มือถือ (วาดด้วย CSS ล้วน) */
+.hero-vis{position:relative;height:470px;perspective:1400px}
+.vis-glow{position:absolute;inset:6% 4% 6% 8%;border-radius:40px;background:linear-gradient(135deg,rgba(47,91,255,.22),rgba(255,92,122,.16));filter:blur(46px)}
+.win{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh-2);overflow:hidden}
+.wbar{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.wbar i{width:9px;height:9px;border-radius:50%;background:#FF6B6B}.wbar i:nth-child(2){background:#FFC94D}.wbar i:nth-child(3){background:#3FCF8E}
+.wbar span{margin-left:10px;flex:1;height:14px;border-radius:7px;background:var(--line);max-width:62%}
+.w1{left:0;top:56px;width:80%;height:318px}
+.wbody{display:grid;grid-template-columns:58px 1fr;height:calc(100% - 32px)}
+.wside{display:flex;flex-direction:column;gap:12px;align-items:center;padding:16px 0;background:var(--ink);}
+.wside b{width:26px;height:26px;border-radius:8px;background:var(--brand)}
+.wside u{width:22px;height:6px;border-radius:3px;background:rgba(255,255,255,.28)}
+.wmain{padding:16px 18px;display:flex;flex-direction:column;gap:16px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kp>div{padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.kp em{display:block;width:44%;height:6px;border-radius:3px;background:var(--line);margin-bottom:8px}
+.kp strong{font:700 15px var(--f-head);color:var(--ink);letter-spacing:-.01em}
+.chart{flex:1;display:flex;align-items:flex-end;gap:9px;padding:0 4px;border-bottom:1px solid var(--line)}
+.chart i{flex:1;height:var(--h);border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--brand),#7C9BFF);transform-origin:bottom;animation:barUp .9s var(--ease) both}
+.chart i:nth-child(odd){background:linear-gradient(180deg,#7C9BFF,var(--brand-soft))}
+.chart i:nth-child(2){animation-delay:.05s}.chart i:nth-child(3){animation-delay:.1s}.chart i:nth-child(4){animation-delay:.15s}.chart i:nth-child(5){animation-delay:.2s}.chart i:nth-child(6){animation-delay:.25s}.chart i:nth-child(7){animation-delay:.3s}.chart i:nth-child(8){animation-delay:.35s}.chart i:nth-child(9){animation-delay:.4s}
+@keyframes barUp{from{transform:scaleY(.05);opacity:.3}to{transform:none;opacity:1}}
+.w2{right:0;top:0;width:44%;height:196px;transform:rotate(3deg)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:14px}
+.cal i{aspect-ratio:1;border-radius:7px;background:var(--bg);border:1px solid var(--line)}
+.cal i.on{background:var(--brand);border-color:var(--brand)}
+.phone{position:absolute;right:5%;bottom:0;width:164px;height:318px;border-radius:30px;background:var(--surface);border:6px solid var(--ink);box-shadow:var(--sh-2);padding:12px 12px;display:flex;flex-direction:column;gap:11px;overflow:hidden}
+.phone::before{content:"";position:absolute;left:50%;top:6px;width:44px;height:6px;margin-left:-22px;border-radius:3px;background:var(--ink);opacity:.9}
+.ph-top{margin-top:14px;height:84px;border-radius:14px;background:linear-gradient(135deg,var(--brand),#8AA5FF 60%,var(--pop))}
+.ph-row{display:flex;gap:10px;align-items:center}
+.ph-row s{width:38px;height:38px;border-radius:11px;background:var(--brand-soft);flex:none}
+.ph-row div{flex:1;display:grid;gap:6px}
+.ph-row u{height:6px;border-radius:3px;background:var(--line)}.ph-row u+u{width:60%}
+.ph-btn{margin-top:auto;height:36px;border-radius:12px;background:var(--ink)}
+.fchip{position:absolute;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh-1);font:600 13.5px var(--f-body);color:var(--ink)}
+.fchip .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px var(--ok-soft)}
+.fchip.c1{left:6%;bottom:96px}
+.fchip.c2{left:46%;top:14px}
+/* ป้ายต้อนรับ (เดิมคือการ์ดใหญ่) ย่อเป็นกระจกใสมุมล่างซ้าย */
+.hero-vis .bc{position:absolute;left:0;bottom:6px;width:min(300px,52%);padding:12px 18px 10px;text-align:left;border-radius:20px;background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:var(--sh-1)}
+.hero-vis .bc::before{display:none}
+.hero-vis .bc-logo{display:none}
+.hero-vis .bc-hi{max-width:250px}
+.hero-vis .bc-s{font-size:13px;margin:0;line-height:1.5}
+:root[data-theme=dark] .hero-vis .bc{background:rgba(19,28,47,.8)}
+:root[data-theme=dark] .hero::before{background-image:radial-gradient(rgba(231,237,249,.18) 1px,transparent 1.2px)}
+.hero-vis .win,.hero-vis .phone,.hero-vis .fchip,.hero-vis .bc{animation:visIn .9s var(--ease) both}
+.hero-vis .w2{animation-delay:.12s}.hero-vis .phone{animation-delay:.24s}.hero-vis .fchip{animation-delay:.5s}.hero-vis .bc{animation-delay:.38s}
+@keyframes visIn{from{opacity:0;translate:0 26px}to{opacity:1;translate:0 0}}
+
+/* ---------- หัวข้อและโครงส่วนต่างๆ ---------- */
+.sec{padding:104px 0}
+.sec.alt{background:linear-gradient(180deg,var(--surface),var(--bg));border-block:0}
+.sec-head{margin-bottom:40px;max-width:44em}
+.sec-head h2{padding-bottom:2px}
+.sec-head p{margin-top:12px;font-size:17px;line-height:1.75}
+.sub{margin:30px 0 14px;font-size:20px}
+.search{max-width:none;margin:0 0 16px}
+.search input{min-height:56px;border-radius:16px;padding:10px 22px;box-shadow:var(--sh-1)}
+.search .btn{border-radius:16px;padding:0 28px}
+.chip{padding:9px 18px;transition:all .15s}
+.chip:hover{border-color:var(--brand);color:var(--brand-d)}
+.chips.ideas .chip{background:var(--brand-soft);border-color:transparent;color:var(--brand-d)}
+
+/* การ์ดผลงาน: กรอบเบราว์เซอร์ + เลื่อนดูหน้าเว็บเมื่อชี้ */
+.grid{gap:26px}
+.card{border-radius:var(--r-card);box-shadow:var(--sh-1);transition:transform .35s var(--ease),box-shadow .35s var(--ease),border-color .2s}
+.card:hover,.card:focus-visible{transform:translateY(-6px);box-shadow:var(--sh-2);border-color:rgba(47,91,255,.4);outline:none}
+.cover{aspect-ratio:16/11;background:var(--bg)}
+.cover::before{content:"";position:absolute;z-index:2;left:0;right:0;top:0;height:28px;border-bottom:1px solid var(--line);background:
+  radial-gradient(circle at 15px 14px,#FF6B6B 4px,transparent 4.6px),
+  radial-gradient(circle at 30px 14px,#FFC94D 4px,transparent 4.6px),
+  radial-gradient(circle at 45px 14px,#3FCF8E 4px,transparent 4.6px),
+  var(--surface)}
+.cover img{position:absolute;left:0;top:28px;height:calc(100% - 28px);transition:object-position 2.2s cubic-bezier(.4,0,.2,1)}
+.card:hover .cover img,.card:focus-visible .cover img{object-position:50% 100%}
+.cover-fb{padding-top:28px}
+.cnt{z-index:3;backdrop-filter:blur(6px)}
+.card-b{padding:20px 22px 22px;gap:9px}
+.card-b h3{font-size:19.5px;line-height:1.35}
+.card-f{border-top:1px solid var(--line);padding-top:14px;margin-top:auto}
+.card-f b{font-size:18px;letter-spacing:-.02em}
+.card-f span{font-weight:600;color:var(--brand-d);font-size:14px;transition:transform .25s var(--ease)}
+.card-f span::after{content:" \203A"}
+.card:hover .card-f span{transform:translateX(4px)}
+
+/* แพ็กเกจสมาชิก */
+.plans{gap:26px;padding-top:18px}
+.plan{padding:34px 30px 30px;border-radius:26px;border:1px solid var(--line);box-shadow:var(--sh-1)}
+.plan .nm{font-size:19px;color:var(--muted);font-weight:600}
+.plan .pr{font-size:52px;margin:2px 0 4px}
+.plan li::before{border-color:var(--brand)}
+.plan.is-vip{background:radial-gradient(520px 260px at 100% 0,rgba(79,125,255,.38),transparent 62%),linear-gradient(165deg,#13203C,#0A1224);border-color:rgba(124,155,255,.35);box-shadow:0 30px 60px -28px rgba(10,18,36,.7);color:#fff}
+.plan.is-vip .nm{color:#B9C8EA}
+.plan.is-vip .pr small,.plan.is-vip .save{color:#9FB2DB}
+.plan.is-vip .save{color:#5BE3B1}
+.plan.is-vip .btn-primary{background:#fff;color:#0E1B2E;box-shadow:none}
+.plan.is-vip .btn-primary:hover:not(:disabled){background:#EAF0FF;transform:translateY(-1px)}
+.plan.is-feat{background:linear-gradient(160deg,#4570FF,#2447D8);box-shadow:0 30px 60px -28px rgba(47,91,255,.8)}
+.plan .badge{top:-14px;left:28px;padding:4px 16px;box-shadow:0 8px 16px -8px rgba(255,92,122,.8);color:#fff;background:var(--pop)}
+.plan-note{font-size:14px}
+
+/* ชวนมาขาย */
+.sell-cta{position:relative;overflow:hidden;background:radial-gradient(600px 300px at 90% 0,rgba(255,92,122,.28),transparent 62%),radial-gradient(700px 360px at 0 100%,rgba(79,125,255,.5),transparent 60%),#0A1530;padding:88px 0}
+.sell-cta::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 20% 50%,#000,transparent 70%);mask-image:radial-gradient(ellipse at 20% 50%,#000,transparent 70%)}
+.sell-in{position:relative}
+.sell-in h2{font-size:clamp(28px,4vw,44px)}
+.sell-in .btn-white{min-height:54px;padding:12px 30px;font-size:16px;box-shadow:0 18px 34px -16px rgba(0,0,0,.6)}
+
+/* ขั้นตอนสั่งซื้อ (เป็นลำดับจริง) */
+.steps{gap:22px;counter-reset:s}
+.steps li{position:relative;padding:30px 28px 28px;border-radius:var(--r-card);background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh-1);overflow:hidden}
+.steps li::before{position:absolute;right:18px;top:6px;width:auto;height:auto;border-radius:0;background:none!important;color:var(--brand-soft)!important;font:700 84px/1 var(--f-head);margin:0;letter-spacing:-.04em}
+.steps li h3,.steps li p{position:relative}
+.steps h3{font-size:20px;margin-bottom:6px;max-width:80%}
+.steps p{line-height:1.75}
+:root[data-theme=dark] .steps li::before{color:#22305A!important}
+
+/* ติดต่อ */
+.contacts{gap:20px}
+.ccard{padding:26px;border-radius:var(--r-card);box-shadow:var(--sh-1);transition:transform .3s var(--ease),border-color .2s,box-shadow .3s}
+.ccard:hover{transform:translateY(-4px);box-shadow:var(--sh-2)}
+.ccard small{font-size:13.5px}
+.ccard b{font-size:19px;letter-spacing:-.01em}
+
+/* ฟุตเตอร์ */
+.foot{background:#0A1020;border-top:0;color:#8FA0BF;padding:40px 0 100px}
+.foot a{color:#C6D3EE}
+.foot a:hover{color:#fff}
+
+/* แบนเนอร์ปรับขนาดจอ */
+@media(max-width:900px){
+  .hero-in{grid-template-columns:minmax(0,1fr);gap:28px}
+  .hero{padding:40px 0 64px}
+  .hero-vis{height:400px;margin-top:6px}
+  .sec{padding:72px 0}
+  .steps{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .hero-vis{height:350px}
+  .w1{width:86%;height:262px;top:44px}
+  .wbody{grid-template-columns:40px 1fr}
+  .kp strong{font-size:12px}.kp>div{padding:8px}
+  .w2{width:46%;height:150px}
+  .phone{width:128px;height:250px;border-width:5px;right:2%}
+  .ph-top{height:62px}
+  .fchip.c2{left:38%;top:6px}
+  .fchip.c1{bottom:78px;left:2%}
+  .hero-vis .bc{width:62%;padding:10px 14px 8px}
+  .trust li{font-size:13px}
+  .grid{gap:20px}
+  .plan{padding:30px 24px 26px}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-vis *,.chart i{animation:none!important}
+  .card,.card:hover,.card-f span,.btn,.ccard{transition:none;transform:none}
+  .cover img{transition:none}
+}
+:root[data-theme=dark] .wside{background:#1C2A4A}
+:root[data-theme=dark] .phone{border-color:#2B3C6E}
+:root[data-theme=dark] .phone::before{background:#2B3C6E}
+:root[data-theme=dark] .ph-btn{background:var(--brand)}
+:root[data-theme=dark] .plan:not(.is-vip):not(.is-feat){background:var(--surface)}
