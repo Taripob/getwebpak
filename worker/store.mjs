@@ -1,4 +1,4 @@
-/* ชั้นเก็บข้อมูลบน Cloudflare: ข้อความ/JSON อยู่ใน D1 (ตาราง kv), ไฟล์ (รูป สลิป แพ็กเกจ) อยู่ใน R2
+/* ชั้นเก็บข้อมูลบน Cloudflare: ทุกอย่างอยู่ใน D1 (ฟรี ไม่ต้องใส่บัตร) ข้อความ/JSON อยู่ตาราง kv, ไฟล์ (รูป สลิป แพ็กเกจ) แบ่งเป็นก้อนละ ~700KB อยู่ตาราง files
    หน้าตาเหมือน @netlify/blobs (get/set/setJSON/delete/list) เพื่อให้ api.mjs ใช้ต่อได้โดยไม่ต้องเขียนตรรกะใหม่ */
 import { env } from "cloudflare:workers";
 
@@ -6,7 +6,7 @@ const FILE_PREFIX = { "webstore-images": "img/", "webstore-slips": "slip/", "web
 const CHUNK = 90; // D1 จำกัดตัวแปรต่อคำสั่ง 100
 
 let ready = null;
-const ensure = (db) => (ready ||= db.exec("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID").catch((e) => { ready = null; throw e; }));
+const ensure = (db) => (ready ||= db.exec("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID; CREATE TABLE IF NOT EXISTS files (k TEXT NOT NULL, n INTEGER NOT NULL, d TEXT NOT NULL, PRIMARY KEY (k, n)) WITHOUT ROWID;").catch((e) => { ready = null; throw e; }));
 
 function dataStore() {
   const raw = env.DB;
@@ -40,17 +40,28 @@ function dataStore() {
   };
 }
 
+const PART = 700 * 1024; // ขนาดต่อก้อน (ไบต์) base64 แล้วราว 933KB ต่ำกว่าเพดานแถวละ 2MB ของ D1
 function fileStore(prefix) {
-  const bucket = env.FILES;
+  const raw = env.DB;
   return {
     async get(key, o = {}) {
-      const obj = await bucket.get(prefix + key);
-      if (!obj) return null;
-      if (o.type === "arrayBuffer") return obj.arrayBuffer();
-      return obj.text();
+      await ensure(raw);
+      const { results } = await raw.prepare("SELECT d FROM files WHERE k = ?1 ORDER BY n").bind(prefix + key).all();
+      if (!results.length) return null;
+      const buf = Buffer.concat(results.map((r) => Buffer.from(r.d, "base64")));
+      if (o.type === "arrayBuffer") return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      return buf.toString("utf8");
     },
-    async set(key, data) { await bucket.put(prefix + key, data); },
-    async delete(key) { await bucket.delete(prefix + key); },
+    async set(key, data) {
+      await ensure(raw);
+      const buf = typeof data === "string" ? Buffer.from(data) : Buffer.from(data);
+      const k = prefix + key, stmts = [raw.prepare("DELETE FROM files WHERE k = ?1").bind(k)];
+      for (let n = 0, off = 0; off < buf.length || n === 0; n++, off += PART) {
+        stmts.push(raw.prepare("INSERT INTO files (k, n, d) VALUES (?1, ?2, ?3)").bind(k, n, buf.subarray(off, off + PART).toString("base64")));
+      }
+      await raw.batch(stmts);
+    },
+    async delete(key) { await ensure(raw); await raw.prepare("DELETE FROM files WHERE k = ?1").bind(prefix + key).run(); },
   };
 }
 

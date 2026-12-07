@@ -179,15 +179,15 @@ function doPost(e) {
 - ใช้ปีหน้า: แก้ค่าวันที่ `FROM`/`TO`/`NEWYEAR` ในต้นไฟล์ `season.js`
 
 
-## 19. ย้ายมาใช้ Cloudflare (branch `cloudflare`)
+## 19. ย้ายมาใช้ Cloudflare (แพ็กเกจฟรี ไม่ผูกบัตร: ถ้าใช้เกินโควต้า เว็บแค่หยุดชั่วคราว ไม่มีการตัดเงิน) (branch `cloudflare`)
 
-branch นี้รันบน Cloudflare Workers แทน Netlify: หน้าเว็บ = Workers Assets (ไม่จำกัดแบนด์วิดท์), ส่วนหลังบ้าน = `worker/api.mjs`, ข้อมูล = D1 (ตารางเดียวชื่อ `kv` สร้างเองอัตโนมัติ), รูป/สลิป/แพ็กเกจ = R2, ออกบิลทุกวัน = Cron Trigger ใน `wrangler.toml`
+branch นี้รันบน Cloudflare Workers แทน Netlify: หน้าเว็บ = Workers Assets (ไม่จำกัดแบนด์วิดท์), ส่วนหลังบ้าน = `worker/api.mjs`, ข้อมูลทั้งหมด = D1 (ฟรี ไม่ต้องใส่บัตร: ตาราง `kv` กับ `files` สร้างเองอัตโนมัติ รูป/สลิป/แพ็กเกจแบ่งเก็บเป็นก้อนละ ~700KB), ออกบิลทุกวัน = Cron Trigger ใน `wrangler.toml`
 
 ### ขั้นตอนเปิดใช้งานครั้งแรก
 1. สมัคร https://dash.cloudflare.com ฟรี (ยังไม่ต้องใส่บัตร ไม่ต้องมีโดเมน)
 2. เมนูซ้าย **Workers & Pages → Create → Import a repository (Connect to Git)** → เลือก GitHub → เลือก repo `Taripob/getwebpak` → เลือก branch **cloudflare**
 3. ตั้งค่า build: ชื่อโปรเจกต์ `getwebpak`, Build command เว้นว่าง, Deploy command `npx wrangler deploy` แล้วกด Deploy
-4. ครั้งแรก Wrangler จะสร้างฐานข้อมูล D1 และที่เก็บไฟล์ R2 ให้เอง ถ้าขึ้น error ว่า R2 ต้องเปิดใช้ ให้ไปเมนู **R2** ในแดชบอร์ดกด Enable (ฟรี 10 GB) แล้วกด Retry deploy
+4. ครั้งแรก Wrangler จะสร้างฐานข้อมูล D1 ให้เอง (ไม่ใช้ R2 จึงไม่ต้องยืนยันบัตร/วิธีชำระเงินใดๆ)
 5. ตั้งค่าลับ: เปิดโปรเจกต์ **getwebpak → Settings → Variables and Secrets → Add** ชนิด **Secret** ทีละตัว (อย่าส่งค่าเหล่านี้ในแชท)
    - `AUTH_SECRET` (สุ่มยาว 32 ตัวขึ้นไป), `ADMIN_EMAIL`, `ADMIN_PASSWORD`
    - ถ้าใช้: `GOOGLE_CLIENT_ID`, `LINE_CHANNEL_ID`, `LINE_CHANNEL_SECRET`, `MAIL_WEBHOOK_URL`, `MAIL_WEBHOOK_SECRET`

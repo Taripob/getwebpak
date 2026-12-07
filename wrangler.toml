@@ -15,11 +15,6 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "getwebpak"
 
-# ที่เก็บไฟล์รูป สลิป และแพ็กเกจเว็บ (สร้างให้เองตอน deploy ครั้งแรกเช่นกัน)
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "getwebpak-files"
-
 # ออกบิลค่าธรรมเนียมผู้ขายทุกวันเที่ยงคืนเวลาไทย (17:00 UTC)
 [triggers]
 crons = ["0 17 * * *"]
